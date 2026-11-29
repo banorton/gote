@@ -122,6 +122,7 @@ Menu commands print `id<TAB>title` lines without a terminal and are interactive 
 | `recover` | | restore from trash: `recover <name>` |
 | `trash` | | list trash; `trash empty` is permanent (ask first) |
 | `duplicate` | `dup` `cp` | `duplicate <note> <new>` |
+| `yank` | `y` | copy a note body to the user's clipboard (`--raw`: whole file; drawings: path). For humans; agents do not use it: read with `notes.read` / `--json` |
 | `pin` | | pin a note |
 | `unpin` | `u` `up` | unpin a note |
 | `pinned` | `p` | menu of pins; with a note name, pins it |
@@ -146,7 +147,7 @@ Menu commands print `id<TAB>title` lines without a terminal and are interactive 
 | `daily` | `today` | daily note `daily/<yymmdd>_daily.md`; `--json` creates it if missing, returns `{id,path,created}`, no editor; `daily -N` (N >= 1) returns the existing note from N days ago, else `not_found` (never creates) |
 | `recent` `get` | `r` `g` | menus of recent / all notes (avoid) |
 | `view` | `v` | rendered note in the browser (avoid); `-T` renders in the terminal |
-| `ro` `rd` `rp` `rv` `rr` `so` `sd` `sp` `sv` `sr` `to` `td` `tp` `tr` `tv` `po` `pd` `pr` `pu` `pv` | | lister+action menu shortcuts (recent, search, tag, pinned; open, delete, pin, view, rename, unpin). Interactive; avoid |
+| `ro` `rd` `rp` `rv` `rr` `so` `sd` `sp` `sv` `sr` `to` `td` `tp` `tr` `tv` `po` `pd` `pr` `pu` `pv` `ry` `sy` `ty` `py` | | lister+action menu shortcuts (recent, search, tag, pinned; open, delete, pin, view, rename, unpin, yank). Interactive; avoid |
 
 ### Search
 

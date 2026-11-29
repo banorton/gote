@@ -43,7 +43,7 @@ gote new my idea --json   # create without opening the editor: {id,path,created}
 gote -                    # reopen the last note
 gote search kube          # fuzzy match on titles, paths, aliases
 gote search -t kubernetes # full-text search (body, tags, filters)
-gote search               # fuzzy finder (ctrl-t: search note contents)
+gote search               # fuzzy finder (ctrl-t: search note contents, ctrl-y: yank)
 gote tasks                # open "- [ ]" tasks across all notes
 gote graph my-idea -d 2   # link neighborhood as a tree
 ```
@@ -66,6 +66,7 @@ A note's id is its path relative to the notes directory. Its title is the frontm
 | `recent` | `r` | menu of recently touched notes: opened through gote or modified by anyone (agents, other editors); `--all` includes archived |
 | `get` | `g` | menu of all notes (`--all` includes archived) |
 | `pinned` | `p` | menu of pinned notes (`--all` includes archived); with a note name, pins it |
+| `yank` | `y` | copy a note's body (no frontmatter) to the clipboard; `--raw` copies the whole file; a drawing copies its path; `--json` returns `{id,bytes}`. For humans: agents read with `--json` instead |
 | `pin` | | pin a note |
 | `unpin` | `u`, `up` | unpin a note |
 | `tag` | `t` | no args: tags with counts. `tag [--all] <tag>...`: menu of notes with all tags. `tag add <tag> <note>...`, `tag rm <tag> <note>...`; `--query <q>` picks targets |
@@ -102,14 +103,22 @@ A note's id is its path relative to the notes directory. Its title is the frontm
 
 A lister letter plus an action letter opens that menu with the action preselected.
 
-| Lister | `o` open | `d` delete | `p` pin | `v` view | `r` rename | `u` unpin |
-|---|---|---|---|---|---|---|
-| recent | `ro` | `rd` | `rp` | `rv` | `rr` | |
-| search (rest of args = fuzzy words) | `so` | `sd` | `sp` | `sv` | `sr` | |
-| tag (rest of args = tags) | `to` | `td` | `tp` | `tv` | `tr` | |
-| pinned | `po` | `pd` | | `pv` | `pr` | `pu` |
+| Lister | `o` open | `d` delete | `p` pin | `v` view | `r` rename | `u` unpin | `y` yank |
+|---|---|---|---|---|---|---|---|
+| recent | `ro` | `rd` | `rp` | `rv` | `rr` | | `ry` |
+| search (rest of args = fuzzy words) | `so` | `sd` | `sp` | `sv` | `sr` | | `sy` |
+| tag (rest of args = tags) | `to` | `td` | `tp` | `tv` | `tr` | | `ty` |
+| pinned | `po` | `pd` | | `pv` | `pr` | `pu` | `py` |
 
-In a menu, items are labeled with the home row (`a s d f g h j k l ;`); `n`/`p` page; Shift-`O D P V R U` or Tab switch the action; `q` or esc quits. Without a terminal, list commands print `id<TAB>title` lines.
+In a menu, items are labeled with the home row (`a s d f g h j k l ;`); `n`/`p` page; Shift-`O D P V R U Y` (or plain `y`) or Tab switch the action; `q` or esc quits. Without a terminal, list commands print `id<TAB>title` lines.
+
+### Finder keys
+
+In the fuzzy finder (`gote search` with no words): `enter` opens, `ctrl-v` views, `ctrl-p` pins, `ctrl-y` yanks the highlighted note to the clipboard (the finder stays open; in content mode the whole note is copied, not the line), `ctrl-d` deletes (asks y/n), `ctrl-t` toggles content search, `esc` quits.
+
+### Clipboard
+
+`yank` uses `pbcopy` on macOS; on Linux `wl-copy` (when `WAYLAND_DISPLAY` is set), then `xclip`, then `xsel`. With none of them and a terminal, it writes an OSC 52 escape so the terminal sets the clipboard (works over ssh in most modern terminals); otherwise it fails with `no clipboard tool found`.
 
 ### Search
 
