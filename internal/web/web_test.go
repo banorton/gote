@@ -680,6 +680,13 @@ func TestPutPreservesGoteDescription(t *testing.T) {
 	if err := os.WriteFile(abs, []byte(withDesc), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// Backdate so the PUT below is guaranteed a different mtime; on coarse
+	// filesystems (CI containers) both writes can share one timestamp tick and
+	// the stale If-Match would wrongly match.
+	past := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(abs, past, past); err != nil {
+		t.Fatal(err)
+	}
 	if err := f.env.Index.IndexFile(drawingID); err != nil {
 		t.Fatal(err)
 	}
