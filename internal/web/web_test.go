@@ -174,19 +174,20 @@ func TestTokenRequired(t *testing.T) {
 		t.Fatalf("valid token: %d", resp.StatusCode)
 	}
 	var ck *http.Cookie
+	cookie := fmt.Sprintf("gote_t_%d", f.srv.Port())
 	for _, c := range resp.Cookies() {
-		if c.Name == "gote_t" {
+		if c.Name == cookie {
 			ck = c
 		}
 	}
 	if ck == nil || ck.Value != f.srv.Token() || !ck.HttpOnly || ck.SameSite != http.SameSiteStrictMode {
 		t.Fatalf("cookie %+v", ck)
 	}
-	r := f.do("GET", "/n/a.md", nil, func(r *http.Request) { r.AddCookie(&http.Cookie{Name: "gote_t", Value: f.srv.Token()}) })
+	r := f.do("GET", "/n/a.md", nil, func(r *http.Request) { r.AddCookie(&http.Cookie{Name: cookie, Value: f.srv.Token()}) })
 	if r.Body.Close(); r.StatusCode != 200 {
 		t.Fatalf("cookie auth: %d", r.StatusCode)
 	}
-	r = f.do("GET", "/n/a.md", nil, func(r *http.Request) { r.AddCookie(&http.Cookie{Name: "gote_t", Value: "nope"}) })
+	r = f.do("GET", "/n/a.md", nil, func(r *http.Request) { r.AddCookie(&http.Cookie{Name: cookie, Value: "nope"}) })
 	if r.Body.Close(); r.StatusCode != 403 {
 		t.Fatalf("bad cookie: %d", r.StatusCode)
 	}
