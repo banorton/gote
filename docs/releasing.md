@@ -127,6 +127,12 @@ gh release edit vX.Y.Z --notes-file notes.md
   `CI` into the container.
 - Unix socket paths are limited to about 104 bytes. Tests keep state in short
   `/tmp` directories.
+- Tests that check mtime-based conflict detection must backdate the file
+  first: in CI containers two quick writes can share one timestamp tick.
+  (v1.3.0 failed its release run on exactly this.)
+- Keep the `go` directive in `go.mod` on the latest Go patch release: CI
+  builds release binaries with that exact version. Check with
+  `go run golang.org/x/vuln/cmd/govulncheck@latest -mode=binary <built gote>`.
 - A killed server can linger as a zombie in containers. Tests treat zombies as
   dead (`e2e/main_test.go`).
 - `go install github.com/banorton/gote/cmd/gote@vX.Y.Z` builds report version
