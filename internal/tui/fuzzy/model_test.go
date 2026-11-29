@@ -202,7 +202,7 @@ func TestEnterContentModeOtherEditorJustOpens(t *testing.T) {
 
 func TestSupportsLine(t *testing.T) {
 	for ed, want := range map[string]bool{
-		"nvim": true, "vim": true, "vi": true, "nano": true, "/usr/bin/nvim": true, "nvim -u NONE": true,
+		"nvim": true, "vim": true, "vi": true, "nano": true, "/usr/bin/nvim": true, "nvim -u NONE": true, `"/opt/my dir/nvim" -u NONE`: true,
 		"code -w": false, "emacs": false, "": false,
 	} {
 		if got := SupportsLine(ed); got != want {

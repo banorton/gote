@@ -18,6 +18,7 @@ import (
 	"github.com/banorton/gote/internal/note"
 	opsearch "github.com/banorton/gote/internal/ops/search"
 	"github.com/banorton/gote/internal/query"
+	"github.com/banorton/gote/internal/shellwords"
 	"github.com/banorton/gote/internal/tui/fuzzy"
 )
 
@@ -283,7 +284,10 @@ func RunFinder(c *cli.Ctx, o FinderOpts) error {
 			return invoke(c, name, args)
 		},
 		Edit: func(id string, line int) error {
-			fields := strings.Fields(c.Cfg.Editor)
+			fields, err := shellwords.Split(c.Cfg.Editor)
+			if err != nil {
+				return err
+			}
 			args := append(fields[1:], "+"+strconv.Itoa(line), filepath.Join(c.Cfg.NotesDir, filepath.FromSlash(id)))
 			cmd := exec.Command(fields[0], args...)
 			cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
