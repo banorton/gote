@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func setup(t *testing.T, yaml string) (cfgPath, notes string) {
@@ -229,5 +230,61 @@ func TestDiagramDirValidated(t *testing.T) {
 		if _, err := Load(); err != nil {
 			t.Errorf("%q: %v", d, err)
 		}
+	}
+}
+
+func TestSyncDisabledByDefault(t *testing.T) {
+	setup(t, "notes_dir: NOTES\n")
+	c, err := Load()
+	if err != nil || c.Sync.Enabled {
+		t.Fatalf("%v %+v", err, c.Sync)
+	}
+	setup(t, "notes_dir: NOTES\nsync:\n  enabled: false\n")
+	if c, err := Load(); err != nil || c.Sync.Enabled {
+		t.Fatalf("%v %+v", err, c.Sync)
+	}
+}
+
+func TestSyncDefaults(t *testing.T) {
+	setup(t, "notes_dir: NOTES\nsync:\n  enabled: true\n")
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.Sync.Enabled || c.Sync.CommitAfter != 2*time.Minute || c.Sync.Message != "gote: sync {host} {time}" {
+		t.Fatalf("%+v", c.Sync)
+	}
+}
+
+func TestSyncExplicit(t *testing.T) {
+	setup(t, "notes_dir: NOTES\nsync:\n  enabled: true\n  commit_after: 30s\n  message: backup\n")
+	c, err := Load()
+	if err != nil || c.Sync.CommitAfter != 30*time.Second || c.Sync.Message != "backup" {
+		t.Fatalf("%v %+v", err, c.Sync)
+	}
+}
+
+func TestSyncValidationNamesKey(t *testing.T) {
+	cases := map[string]struct{ block, key string }{
+		"optionswithoutenabled": {"  commit_after: 1m\n", "sync.enabled"},
+		"messagewhendisabled":   {"  enabled: false\n  message: x\n", "sync.enabled"},
+		"negcommitafter":        {"  enabled: true\n  commit_after: -1m\n", "sync.commit_after"},
+		"subsecond":             {"  enabled: true\n  commit_after: 500ms\n", "sync.commit_after"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			setup(t, "notes_dir: NOTES\nsync:\n"+tc.block)
+			if _, err := Load(); err == nil || !strings.Contains(err.Error(), tc.key) {
+				t.Fatalf("want error naming %s, got %v", tc.key, err)
+			}
+		})
+	}
+}
+
+func TestSyncNeedsGit(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	setup(t, "notes_dir: NOTES\nsync:\n  enabled: true\n")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "sync.enabled") || !strings.Contains(err.Error(), "git") {
+		t.Fatalf("%v", err)
 	}
 }

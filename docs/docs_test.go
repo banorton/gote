@@ -117,6 +117,7 @@ func TestConfigDocListsEveryKey(t *testing.T) {
 		"semantic.provider", "semantic.base_url", "semantic.model", "semantic.dimensions",
 		"semantic.api_key", "semantic.api_key_env", "semantic.api_key_cmd", "semantic.embed_cmd",
 		"semantic.batch_size", "semantic.exclude_tags", "semantic.price_per_mtok",
+		"sync.enabled", "sync.commit_after", "sync.message",
 	} {
 		if !strings.Contains(doc, "`"+key+"`") {
 			t.Errorf("docs/config.md does not document `%s`", key)
