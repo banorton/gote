@@ -80,10 +80,16 @@ through a PR, then tag the next patch version.
 gh release view vX.Y.Z --json assets -q '.assets[].name'
 d=$(mktemp -d)
 gh release download vX.Y.Z -p "gote-$(go env GOOS)-$(go env GOARCH)" -p SHA256SUMS -D "$d"
-(cd "$d" && shasum -a 256 -c --ignore-missing SHA256SUMS && chmod +x gote-* && ./gote-* --version)
+# macOS: shasum -a 256 -c SHA256SUMS; Linux: sha256sum -c --ignore-missing SHA256SUMS
+(cd "$d" && sha256sum -c --ignore-missing SHA256SUMS && chmod +x gote-* && ./gote-* --version)
+gh attestation verify "$d"/gote-* --repo banorton/gote
 ```
 
-The binary must print `gote vX.Y.Z`.
+The binary must print `gote vX.Y.Z`, and `gh attestation verify` must report
+the build provenance signed by this repository's `ci.yml` workflow. On macOS
+`sha256sum` is not installed by default and `shasum -a 256 -c` has no
+`--ignore-missing`: check the one line by hand, for example
+`grep "gote-$(go env GOOS)-$(go env GOARCH)" SHA256SUMS | shasum -a 256 -c`.
 
 ## 5. Release notes
 
