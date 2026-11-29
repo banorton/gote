@@ -1,12 +1,16 @@
 package notes
 
 import (
+	"archive/tar"
+	"compress/gzip"
 	"errors"
-	"github.com/banorton/gote/internal/ops"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/banorton/gote/internal/ops"
 )
 
 func TestQuickOpenAndSave(t *testing.T) {
@@ -155,4 +159,168 @@ func TestExportImportRoundTrip(t *testing.T) {
 	}
 	h2.write("more.md", "x")
 	h2.must("import", ImportReq{Path: arc, Force: true}, nil)
+}
+
+type arcEntry struct {
+	name string
+	body string
+	typ  byte
+	size int64
+}
+
+func craftArchive(t *testing.T, es []arcEntry) string {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "evil.tar.gz")
+	f, err := os.Create(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gz := gzip.NewWriter(f)
+	tw := tar.NewWriter(gz)
+	for _, e := range es {
+		typ := e.typ
+		if typ == 0 {
+			typ = tar.TypeReg
+		}
+		size := int64(len(e.body))
+		if e.size > 0 {
+			size = e.size
+		}
+		h := &tar.Header{Name: e.name, Typeflag: typ, Mode: 0o644, Size: size}
+		if typ != tar.TypeReg {
+			h.Size = 0
+		}
+		if err := tw.WriteHeader(h); err != nil {
+			t.Fatal(err)
+		}
+		if typ == tar.TypeReg {
+			if e.size > 0 {
+				if _, err := io.CopyN(tw, zeroReader{}, e.size); err != nil {
+					t.Fatal(err)
+				}
+			} else if _, err := tw.Write([]byte(e.body)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	tw.Close()
+	gz.Close()
+	f.Close()
+	return p
+}
+
+type zeroReader struct{}
+
+func (zeroReader) Read(b []byte) (int, error) { clear(b); return len(b), nil }
+
+func TestImportRejectsDotSegments(t *testing.T) {
+	for _, name := range []string{"notes/.git/config", "notes/.obsidian/x.md", "notes/d/.hidden.md", "templates/.x.md"} {
+		h := newHarness(t)
+		arc := craftArchive(t, []arcEntry{{name: name, body: "x"}})
+		h.wantCode("import", ImportReq{Path: arc}, "invalid")
+	}
+	h := newHarness(t)
+	arc := craftArchive(t, []arcEntry{{name: "notes/.quick.md", body: "q"}, {name: "notes/.trash/a.md", body: "t"}})
+	h.must("import", ImportReq{Path: arc}, nil)
+	if h.read(".quick.md") != "q" || h.read(".trash/a.md") != "t" {
+		t.Fatal("allowed dot paths not restored")
+	}
+}
+
+func TestImportRefusesSymlinkDestination(t *testing.T) {
+	h := newHarness(t)
+	victim := filepath.Join(t.TempDir(), "victim.md")
+	if err := os.WriteFile(victim, []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(victim, filepath.Join(h.dir, "a.md")); err != nil {
+		t.Fatal(err)
+	}
+	arc := craftArchive(t, []arcEntry{{name: "notes/a.md", body: "pwn"}})
+	h.wantCode("import", ImportReq{Path: arc, Force: true}, "invalid")
+	if b, _ := os.ReadFile(victim); string(b) != "keep" {
+		t.Fatalf("wrote through symlink: %q", b)
+	}
+}
+
+func TestImportRefusesSymlinkedDir(t *testing.T) {
+	h := newHarness(t)
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(h.dir, "d")); err != nil {
+		t.Fatal(err)
+	}
+	arc := craftArchive(t, []arcEntry{{name: "notes/d/a.md", body: "pwn"}})
+	h.wantCode("import", ImportReq{Path: arc, Force: true}, "invalid")
+	if _, err := os.Stat(filepath.Join(outside, "a.md")); err == nil {
+		t.Fatal("wrote through symlinked dir")
+	}
+}
+
+func TestImportSizeCaps(t *testing.T) {
+	old := maxImportFile
+	maxImportFile = 1024
+	maxImportTotal = 1500
+	t.Cleanup(func() { maxImportFile = old; maxImportTotal = 2 << 30 })
+	h := newHarness(t)
+	h.wantCode("import", ImportReq{Path: craftArchive(t, []arcEntry{{name: "notes/big.md", size: 2048}})}, "invalid")
+	h.wantCode("import", ImportReq{Path: craftArchive(t, []arcEntry{
+		{name: "notes/a.md", size: 1000}, {name: "notes/b.md", size: 1000}}), Force: true}, "invalid")
+	if h.exists("big.md") || h.exists("a.md") {
+		t.Fatal("partial write before cap check")
+	}
+}
+
+func TestImportNoForceKeepsTemplatesAndIgnoresDSStore(t *testing.T) {
+	h := newHarness(t)
+	h.write(".DS_Store", "junk")
+	h.template("tpl", "mine")
+	arc := craftArchive(t, []arcEntry{{name: "templates/tpl.md", body: "theirs"}})
+	h.wantCode("import", ImportReq{Path: arc}, "conflict")
+	b, _ := os.ReadFile(filepath.Join(h.cfg, "gote", "templates", "tpl.md"))
+	if string(b) != "mine" {
+		t.Fatal("template overwritten")
+	}
+	os.Remove(filepath.Join(h.cfg, "gote", "templates", "tpl.md"))
+	h.must("import", ImportReq{Path: arc}, nil)
+}
+
+func TestExportSkipsHiddenAndConfig(t *testing.T) {
+	h := newHarness(t)
+	h.write("a.md", "a")
+	h.write(".git/config", "secret")
+	h.write(".obsidian/x.md", "o")
+	h.write(".quick.md", "q")
+	h.write(".trash/t.md", "t")
+	if err := os.MkdirAll(filepath.Join(h.cfg, "gote"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(h.cfg, "gote", "config.yaml"), []byte("semantic:\n  api_key: sk-secret\n"), 0o600)
+	arc := filepath.Join(t.TempDir(), "o.tar.gz")
+	h.must("export", ExportReq{Path: arc}, nil)
+	st, _ := os.Stat(arc)
+	if st.Mode().Perm() != 0o600 {
+		t.Fatalf("mode %v", st.Mode())
+	}
+	f, _ := os.Open(arc)
+	defer f.Close()
+	gz, _ := gzip.NewReader(f)
+	tr := tar.NewReader(gz)
+	got := map[string]bool{}
+	for {
+		hd, err := tr.Next()
+		if err != nil {
+			break
+		}
+		got[hd.Name] = true
+	}
+	for _, bad := range []string{"config.yaml", "notes/.git/config", "notes/.obsidian/x.md"} {
+		if got[bad] {
+			t.Fatalf("archive contains %s", bad)
+		}
+	}
+	for _, ok := range []string{"notes/a.md", "notes/.quick.md", "notes/.trash/t.md", "pins.json"} {
+		if !got[ok] {
+			t.Fatalf("archive missing %s: %v", ok, got)
+		}
+	}
 }
