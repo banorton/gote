@@ -15,8 +15,8 @@ Instructions for an agent helping a user turn `SKILL.md` in this directory into 
 2. Inspect the vault before asking anything, so you can propose defaults instead of asking open questions. Use `--json` and read only:
    - `gote status --json` for note and link counts.
    - `gote tag --json` for the tag vocabulary in use.
-   - `gote search -t --json created:26` (filter-only queries list newest first) and `gote orphans --json` for shape.
-   - `ls` the top-level directories under `notes_dir` (`gote config` shows it); `ls ~/.config/gote/templates/`.
+   - `gote search -t --json created:2026` (filter-only queries list newest first) and `gote orphans --json` for shape.
+   - `ls` the top-level directories under `notes_dir` (`gote config` shows the config file with `api_key` redacted; never paste its contents into the skill or chat); `ls ~/.config/gote/templates/`.
    - Read 3 to 5 representative notes from disk (a daily note, a project note, something tagged) for frontmatter, section headings, link style and naming.
 3. Interview the user, one question at a time, in the order below. For each, state what you saw in the vault and propose a default; accept "yes" or a correction. Replace the matching `<!-- CUSTOMIZE: <block> ... -->` comment with plain prose (and a table where it helps). Keep it short and imperative: the final skill is instructions to an agent.
 4. Never edit text between `GOTE-CORE:START` and `GOTE-CORE:END`, except to replace it wholesale with the current upstream version when updating. Put everything user-specific in the CUSTOMIZE areas or in new sections outside the core.

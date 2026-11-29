@@ -3,6 +3,7 @@ package notes
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 
 	"github.com/banorton/gote/internal/cli"
@@ -299,6 +300,9 @@ func templateCmd(c *cli.Ctx, args []string) error {
 	return runEditor(c, r.Path)
 }
 
+// redactKey matches the value of an inline semantic.api_key line.
+var redactKey = regexp.MustCompile(`(?m)^(\s*api_key:[ \t]*).*$`)
+
 func configCmd(c *cli.Ctx, args []string) error {
 	if len(args) == 1 && args[0] == "edit" {
 		return configEditCmd(c, nil)
@@ -311,10 +315,11 @@ func configCmd(c *cli.Ctx, args []string) error {
 	if err != nil {
 		return fmt.Errorf("read config %s: %w", p, err)
 	}
+	text := redactKey.ReplaceAllString(string(data), "${1}<redacted>")
 	if c.JSON {
-		return c.PrintJSON(map[string]string{"path": p, "text": string(data)})
+		return c.PrintJSON(map[string]string{"path": p, "text": text})
 	}
-	fmt.Fprintf(c.Out, "# %s\n%s", p, data)
+	fmt.Fprintf(c.Out, "# %s\n%s", p, text)
 	return nil
 }
 
