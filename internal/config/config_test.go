@@ -160,6 +160,13 @@ func TestKeyFileWarning(t *testing.T) {
 	if !strings.Contains(w, cfg) || strings.Contains(w, "sk-secret") {
 		t.Fatalf("%q", w)
 	}
+	if !strings.Contains(w, "group or other permission") {
+		t.Fatalf("%q", w)
+	}
+	os.Chmod(cfg, 0o620)
+	if w := c.KeyFileWarning(); w == "" {
+		t.Fatal("group-writable config did not warn")
+	}
 	os.Chmod(cfg, 0o600)
 	if w := c.KeyFileWarning(); w != "" {
 		t.Fatalf("%q", w)

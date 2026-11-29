@@ -187,3 +187,22 @@ func TestSearchSemanticWarnsAboutOpenKeyFile(t *testing.T) {
 		t.Fatalf("0600 config warned: %q", errb.String())
 	}
 }
+
+func TestDiagramSearchSemanticWarnsAboutOpenKeyFile(t *testing.T) {
+	keyConfig(t, 0o644)
+	sem := config.Semantic{Provider: "openai", Model: "m1", APIKey: "sk-secret", BatchSize: 8}
+	c, _, errb := testCtx(t, sem, "m1")
+	cmd, ok := cli.Lookup("diagram")
+	if !ok {
+		t.Fatal("diagram not registered")
+	}
+	cmd.Run(c, []string{"search", "-s", "x"})
+	if !strings.Contains(errb.String(), "chmod 600") {
+		t.Fatalf("%q", errb.String())
+	}
+	errb.Reset()
+	cmd.Run(c, []string{"search", "-t", "x"})
+	if errb.Len() != 0 {
+		t.Fatalf("full-text diagram search warned: %q", errb.String())
+	}
+}

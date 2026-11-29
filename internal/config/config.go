@@ -120,7 +120,7 @@ func (s *Semantic) validate() error {
 }
 
 // KeyFileWarning returns a one-line warning when an inline api_key sits in a
-// config file readable by group or other; empty otherwise.
+// config file with any group or other permission bit set; empty otherwise.
 func (c *Config) KeyFileWarning() string {
 	if c.Semantic.APIKey == "" {
 		return ""
@@ -130,7 +130,7 @@ func (c *Config) KeyFileWarning() string {
 	if err != nil || st.Mode().Perm()&0o077 == 0 {
 		return ""
 	}
-	return fmt.Sprintf("gote: warning: %s contains api_key and is accessible by group/other (mode %o); run chmod 600", p, st.Mode().Perm())
+	return fmt.Sprintf("gote: warning: %s contains api_key and has group or other permission bits (mode %o); run chmod 600", p, st.Mode().Perm())
 }
 
 // validDiagramDir requires a relative, local path with no dot segments.
