@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -86,6 +87,20 @@ func (r *running) stop(t *testing.T) {
 	case <-r.done:
 	case <-time.After(5 * time.Second):
 		t.Error("server did not stop")
+	}
+}
+
+func TestOpBodyCap(t *testing.T) {
+	old := maxOpBody
+	maxOpBody = 1024
+	t.Cleanup(func() { maxOpBody = old })
+	d := newDirs(t)
+	o := d.opts("v1")
+	start(t, o)
+	err := client.Remote(o.SocketPath).Call(context.Background(), "index.status",
+		map[string]string{"x": strings.Repeat("a", 4096)}, nil)
+	if err == nil || !strings.Contains(err.Error(), "too large") {
+		t.Fatalf("%v", err)
 	}
 }
 

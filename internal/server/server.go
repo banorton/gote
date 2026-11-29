@@ -250,6 +250,9 @@ func (s *Server) handler() http.Handler {
 	return mux
 }
 
+// maxOpBody bounds an op request body.
+var maxOpBody int64 = 64 << 20
+
 func (s *Server) handleOp(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	op, ok := ops.Lookup(name)
@@ -257,8 +260,13 @@ func (s *Server) handleOp(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, ops.Errorf(ops.CodeNotFound, "unknown op %q", name))
 		return
 	}
-	body, err := io.ReadAll(r.Body)
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxOpBody))
 	if err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			writeErr(w, ops.Errorf(ops.CodeInvalid, "%s: request body too large (limit %d bytes)", name, maxOpBody))
+			return
+		}
 		writeErr(w, ops.Errorf(ops.CodeInvalid, "%s: read body: %v", name, err))
 		return
 	}
