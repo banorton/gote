@@ -116,6 +116,7 @@ func (s *Server) Run(ctx context.Context) error {
 	}
 	defer s.startSemantic(ctx)()
 	defer s.startDiagramPNG(ctx)()
+	defer s.startSync(ctx)()
 
 	stopWeb, err := s.startWeb(ctx)
 	if err != nil {

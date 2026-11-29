@@ -190,9 +190,18 @@ func (r *registry) dispatch(c *Ctx, rest []string) error {
 				return err
 			}
 		}
+		for _, h := range connectHooks {
+			h(c, cmd.Name)
+		}
 	}
 	return cmd.Run(c, args)
 }
+
+var connectHooks []func(c *Ctx, cmd string)
+
+// OnConnect registers fn to run before every command that loads config, after
+// it connects and reconciles; call from init().
+func OnConnect(fn func(c *Ctx, cmd string)) { connectHooks = append(connectHooks, fn) }
 
 // spawnServer builds the function that launches a detached server; tests replace it.
 var spawnServer = client.SpawnServer
