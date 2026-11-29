@@ -29,7 +29,9 @@ gh pr create --base main --head <branch> --title "..." --body "..."
 
 CI (`.github/workflows/ci.yml`) runs on the PR: Go tests on ubuntu and macos,
 the race detector, the offline Linux container run, cross builds, the web
-bundle check and the Playwright e2e suite. Merge only when every check is
+bundle check, the Playwright e2e suite, and a vulnerability scan
+(govulncheck on source and on the built binary, plus `npm audit`). A known
+vulnerability blocks the release. Merge only when every check is
 green:
 
 ```sh
