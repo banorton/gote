@@ -549,7 +549,6 @@ func bump(t *testing.T, p, content string) {
 func TestEventsNoteChangeReloadsWithinASecond(t *testing.T) {
 	f := newFixture(t)
 	s := f.events("a.md")
-	time.Sleep(100 * time.Millisecond)
 	s.expectQuiet(t, 400*time.Millisecond)
 	bump(t, filepath.Join(f.dir, "a.md"), "changed\n")
 	s.expectReload(t, time.Second)
@@ -558,7 +557,6 @@ func TestEventsNoteChangeReloadsWithinASecond(t *testing.T) {
 func TestEventsEmbeddedDrawingChangeReloads(t *testing.T) {
 	f := newFixture(t)
 	s := f.events("a.md")
-	time.Sleep(100 * time.Millisecond)
 	bump(t, filepath.Join(f.dir, filepath.FromSlash(drawingID)), sceneJSON+"\n")
 	s.expectReload(t, time.Second)
 }
@@ -566,9 +564,20 @@ func TestEventsEmbeddedDrawingChangeReloads(t *testing.T) {
 func TestEventsUnrelatedChangeIsQuiet(t *testing.T) {
 	f := newFixture(t)
 	s := f.events("b.md")
-	time.Sleep(100 * time.Millisecond)
 	bump(t, filepath.Join(f.dir, "a.md"), "changed\n")
 	s.expectQuiet(t, 600*time.Millisecond)
+}
+
+func TestEventsStreamCap(t *testing.T) {
+	old := maxStreams
+	maxStreams = 2
+	t.Cleanup(func() { maxStreams = old })
+	f := newFixture(t)
+	f.events("a.md")
+	f.events("b.md")
+	if c, _ := f.get("/events?id=a.md"); c != http.StatusServiceUnavailable {
+		t.Fatalf("third stream: %d", c)
+	}
 }
 
 func TestEventsUnknownID(t *testing.T) {
@@ -581,7 +590,6 @@ func TestEventsUnknownID(t *testing.T) {
 func TestNotifyWakesPollers(t *testing.T) {
 	f := newFixture(t, PollInterval(time.Hour))
 	s := f.events("b.md")
-	time.Sleep(100 * time.Millisecond)
 	bump(t, filepath.Join(f.dir, "b.md"), "changed\n")
 	s.expectQuiet(t, 200*time.Millisecond)
 	f.srv.Notify()
