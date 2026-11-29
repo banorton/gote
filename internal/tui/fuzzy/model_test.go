@@ -173,8 +173,8 @@ func TestEnterOpensNote(t *testing.T) {
 	if !reflect.DeepEqual(h.calls, want) || len(h.edits) != 0 {
 		t.Fatalf("%+v %v", h.calls, h.edits)
 	}
-	if h.m.quit {
-		t.Fatal("returns to the finder after open")
+	if !h.m.quit {
+		t.Fatal("finder must close after the editor exits")
 	}
 }
 
@@ -185,6 +185,9 @@ func TestEnterContentModeOpensAtLineForLineEditors(t *testing.T) {
 	h.send(key(tea.KeyEnter))
 	if !reflect.DeepEqual(h.edits, []string{"beta.md:9"}) || len(h.calls) != 0 {
 		t.Fatalf("%+v %v", h.calls, h.edits)
+	}
+	if !h.m.quit {
+		t.Fatal("finder must close after the editor exits")
 	}
 }
 
@@ -323,5 +326,23 @@ func TestCorpusLoadErrorShownInStatus(t *testing.T) {
 	})
 	if !strings.Contains(h.m.Status(), "no corpus") {
 		t.Fatalf("%q", h.m.Status())
+	}
+}
+
+func TestFailedOpenStaysInFinder(t *testing.T) {
+	h := newHarness(t, func(c *Config) {
+		c.Invoke = func(name string, _ []string) error { return fmt.Errorf("boom") }
+	})
+	h.send(key(tea.KeyEnter))
+	if h.m.quit || !strings.Contains(h.m.status, "boom") {
+		t.Fatalf("quit=%v status=%q", h.m.quit, h.m.status)
+	}
+}
+
+func TestPinKeepsFinderOpen(t *testing.T) {
+	h := newHarness(t, nil)
+	h.send(key(tea.KeyCtrlP))
+	if h.m.quit {
+		t.Fatal("ctrl-p must not close the finder")
 	}
 }
