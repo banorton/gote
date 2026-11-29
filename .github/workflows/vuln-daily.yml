@@ -1,0 +1,29 @@
+name: vuln-daily
+
+on:
+  schedule:
+    - cron: "0 11 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vuln:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: govulncheck (source)
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      - name: govulncheck (built binary, includes stdlib)
+        run: |
+          CGO_ENABLED=0 go build -o gote ./cmd/gote
+          go run golang.org/x/vuln/cmd/govulncheck@latest -mode=binary gote
+      - name: npm audit (web bundle dependencies)
+        run: cd web && npm ci && npm audit --audit-level=low

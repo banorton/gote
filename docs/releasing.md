@@ -118,6 +118,18 @@ gh release edit vX.Y.Z --notes-file notes.md
   `skill/template/SKILL.md` are test-checked). Agent skills built from the
   template outside this repo may need the same update.
 
+## Ongoing vulnerability checks
+
+- CI's `vuln` job gates every PR and release.
+- `.github/workflows/vuln-daily.yml` rescans `main` every day at 11:00 UTC
+  (latest govulncheck, so new advisories surface without a commit); GitHub
+  emails on failure.
+- Dependabot alerts and security updates are enabled for the repository.
+- A Claude Code cloud routine ("gote daily vulnerability fix", 12:00 UTC)
+  scans and, if anything is found, opens a `vuln/<date>` PR with the fix (or
+  an issue if it can't make everything green). It never merges, tags or
+  releases; cut the release with this document as usual.
+
 ## Traps
 
 - `web/dist` is committed. Any change under `web/src` needs `make web`; CI
