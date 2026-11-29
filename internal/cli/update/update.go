@@ -45,7 +45,7 @@ var (
 )
 
 func githubHost(h string) bool {
-	return h == "github.com" || strings.HasSuffix(h, ".github.com") || strings.HasSuffix(h, ".githubusercontent.com")
+	return h == "github.com" || strings.HasSuffix(h, ".githubusercontent.com")
 }
 
 // checkGitHubURL requires https on a GitHub host.
