@@ -760,3 +760,25 @@ func TestEditorPageOpensEventStream(t *testing.T) {
 		t.Fatalf("editor page lacks %s:\n%s", want, body)
 	}
 }
+
+func TestPutConflictOnSameMtimeEdit(t *testing.T) {
+	f := newFixture(t)
+	abs := filepath.Join(f.dir, filepath.FromSlash(drawingID))
+	if err := f.env.Index.IndexFile(drawingID); err != nil {
+		t.Fatal(err)
+	}
+	match := f.mtime(drawingID)
+	st, _ := os.Stat(abs)
+	src, _ := os.ReadFile(abs)
+	if err := os.WriteFile(abs, append(src, '\n'), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	os.Chtimes(abs, st.ModTime(), st.ModTime())
+	resp := f.do("PUT", f.tok("/api/drawing/"+drawingID), strings.NewReader(sceneJSON), func(r *http.Request) {
+		r.Header.Set("Origin", "http://"+f.srv.Addr())
+		r.Header.Set("If-Match", match)
+	})
+	if c := status(resp); c != 409 {
+		t.Fatalf("put over same-mtime edit: %d", c)
+	}
+}

@@ -101,7 +101,7 @@ func init() {
 		if err != nil {
 			return CreateResp{}, err
 		}
-		if err := writeChecked(p, nil, mt); err != nil {
+		if err := writeChecked(p, nil, mt, data); err != nil {
 			return resp, err
 		}
 		return resp, nil

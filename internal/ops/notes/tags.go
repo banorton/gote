@@ -38,6 +38,7 @@ func editTags(ctx context.Context, env *ops.Env, r TagsEditReq, edit func(tags [
 		id, path string
 		data     []byte
 		mtime    int64
+		orig     []byte
 	}
 	var plans []plan
 	for _, id := range r.IDs {
@@ -61,11 +62,11 @@ func editTags(ctx context.Context, env *ops.Env, r TagsEditReq, edit func(tags [
 		if err != nil {
 			return nil, ops.Errorf(ops.CodeInvalid, "%s: %v", id, err)
 		}
-		plans = append(plans, plan{id, p, out, mt})
+		plans = append(plans, plan{id, p, out, mt, data})
 	}
 	changed := []string{}
 	for _, pl := range plans {
-		if err := writeChecked(pl.path, pl.data, pl.mtime); err != nil {
+		if err := writeChecked(pl.path, pl.data, pl.mtime, pl.orig); err != nil {
 			return changed, err
 		}
 		if err := reindex(env, pl.id); err != nil {

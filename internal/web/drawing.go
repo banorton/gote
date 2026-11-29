@@ -116,6 +116,13 @@ func (s *Server) handleDrawingPut(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "read %s: %v", id, err)
 		return
 	}
+	if edited, err := s.env.Index.SameTickEdit(r.Context(), id, existing, fi.ModTime().UnixNano()); err != nil {
+		fail(w, http.StatusInternalServerError, "lookup %s: %v", id, err)
+		return
+	} else if edited {
+		fail(w, http.StatusConflict, "%s changed on disk since it was indexed", id)
+		return
+	}
 	// Excalidraw drops unknown top-level keys on save; keep gote's from disk.
 	if merged, err := excal.CarryGote(existing, body); err != nil {
 		if _, derr := excal.Decode(existing); derr == nil {

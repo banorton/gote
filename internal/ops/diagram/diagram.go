@@ -114,7 +114,11 @@ func describeDiagram(ctx context.Context, env *ops.Env, req DescribeReq) (Descri
 	if err != nil {
 		return DescribeResp{}, ops.Errorf(ops.CodeInternal, "lookup %s: %v", req.ID, err)
 	}
-	if indexed != st.ModTime().UnixNano() {
+	edited, err := env.Index.SameTickEdit(ctx, req.ID, src, st.ModTime().UnixNano())
+	if err != nil {
+		return DescribeResp{}, ops.Errorf(ops.CodeInternal, "lookup %s: %v", req.ID, err)
+	}
+	if indexed != st.ModTime().UnixNano() || edited {
 		return DescribeResp{}, ops.Errorf(ops.CodeConflict, "%s was modified since it was indexed; run again after reindexing", req.ID)
 	}
 	out, err := excal.SetDescription(src, desc)

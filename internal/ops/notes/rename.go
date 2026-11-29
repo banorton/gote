@@ -227,6 +227,7 @@ func init() {
 			id, path string
 			data     []byte
 			mtime    int64
+			orig     []byte
 		}
 		var plans []plan
 		for _, s := range srcs {
@@ -242,13 +243,18 @@ func init() {
 			if indexed != mt {
 				return RenameResp{}, ops.Errorf(ops.CodeConflict, "%s was modified since it was indexed; run again after reindexing", s)
 			}
+			if edited, err := env.Index.SameTickEdit(ctx, s, data, mt); err != nil {
+				return RenameResp{}, dbErr("lookup "+s, err)
+			} else if edited {
+				return RenameResp{}, ops.Errorf(ops.CodeConflict, "%s was modified since it was indexed; run again after reindexing", s)
+			}
 			out := rn.rewrite(s, string(data))
 			if out != string(data) {
-				plans = append(plans, plan{s, p, []byte(out), mt})
+				plans = append(plans, plan{s, p, []byte(out), mt, data})
 			}
 		}
 		for _, pl := range plans {
-			if err := writeChecked(pl.path, pl.data, pl.mtime); err != nil {
+			if err := writeChecked(pl.path, pl.data, pl.mtime, pl.orig); err != nil {
 				return RenameResp{}, err
 			}
 		}

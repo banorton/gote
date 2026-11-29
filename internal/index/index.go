@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -92,6 +93,29 @@ func (ix *Indexer) notify(st Stats) {
 
 // New resolves a symlinked notes dir because WalkDir does not follow a
 // symlinked root; a path that cannot be resolved surfaces as a walk error.
+// Hash is the content hash stored in the index.
+func Hash(src []byte) string { return strconv.FormatUint(xxhash.Sum64(src), 16) }
+
+// SameTickEdit reports whether the file id, whose current bytes are data and
+// current mtime is mtime, differs in size or content from what was indexed
+// under that very mtime: an edit within one timestamp tick, which an mtime
+// comparison alone cannot see. A missing row or a different indexed mtime
+// (index behind the file) reports false; callers judge those themselves.
+func (ix *Indexer) SameTickEdit(ctx context.Context, id string, data []byte, mtime int64) (bool, error) {
+	var r row
+	err := ix.st.DB.QueryRowContext(ctx, "SELECT mtime_ns, size, hash FROM notes WHERE id=?", id).Scan(&r.mtime, &r.size, &r.hash)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if r.mtime != mtime {
+		return false, nil
+	}
+	return r.size != int64(len(data)) || r.hash != Hash(data), nil
+}
+
 func New(st *store.Store, notesDir string) *Indexer {
 	if r, err := filepath.EvalSymlinks(notesDir); err == nil {
 		notesDir = r
@@ -328,7 +352,7 @@ func (ix *Indexer) applyFile(ctx context.Context, tx *sql.Tx, id string, fi file
 	if err != nil {
 		return false, false, fmt.Errorf("read %s: %w", id, err)
 	}
-	hash := strconv.FormatUint(xxhash.Sum64(src), 16)
+	hash := Hash(src)
 	if old != nil && old.hash == hash {
 		_, err := tx.ExecContext(ctx, "UPDATE notes SET mtime_ns=?, size=? WHERE id=?", fi.mtime, fi.size, id)
 		st.Touched++

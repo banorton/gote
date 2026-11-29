@@ -99,11 +99,11 @@ func TestRelatedParent(t *testing.T) {
 func TestHeadingsTasksLines(t *testing.T) {
 	src := "---\ntitle: T\n---\n# One\ntext\n\n## Two *em*\n\n- [ ] todo\n- [x] done\n- plain\n\nSetext\n======\n"
 	n := Note("a.md", []byte(src))
-	wantH := []note.Heading{{1, "One", 4}, {2, "Two *em*", 7}, {1, "Setext", 13}}
+	wantH := []note.Heading{{Level: 1, Text: "One", Line: 4}, {Level: 2, Text: "Two *em*", Line: 7}, {Level: 1, Text: "Setext", Line: 13}}
 	if !reflect.DeepEqual(n.Headings, wantH) {
 		t.Fatalf("headings %+v", n.Headings)
 	}
-	wantT := []note.Task{{9, "todo", false}, {10, "done", true}}
+	wantT := []note.Task{{Line: 9, Text: "todo"}, {Line: 10, Text: "done", Done: true}}
 	if !reflect.DeepEqual(n.Tasks, wantT) {
 		t.Fatalf("tasks %+v", n.Tasks)
 	}

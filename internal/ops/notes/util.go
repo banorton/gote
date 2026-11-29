@@ -1,6 +1,7 @@
 package notes
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -75,21 +76,31 @@ func readFile(p string) ([]byte, int64, error) {
 	return data, st.ModTime().UnixNano(), nil
 }
 
-// checkMtime fails with a conflict unless p still has the expected mtime.
-func checkMtime(p string, expect int64) error {
+// checkUnchanged fails with a conflict unless p still has the expected mtime,
+// the size of orig and the content of orig. mtime alone misses an edit made
+// within the same timestamp tick.
+func checkUnchanged(p string, expect int64, orig []byte) error {
 	st, err := os.Stat(p)
 	if err != nil {
 		return ops.Errorf(ops.CodeConflict, "%s changed on disk: %v", p, err)
 	}
-	if st.ModTime().UnixNano() != expect {
+	if st.ModTime().UnixNano() != expect || st.Size() != int64(len(orig)) {
+		return ops.Errorf(ops.CodeConflict, "%s was modified since it was read", p)
+	}
+	cur, err := os.ReadFile(p)
+	if err != nil {
+		return ops.Errorf(ops.CodeConflict, "%s changed on disk: %v", p, err)
+	}
+	if !bytes.Equal(cur, orig) {
 		return ops.Errorf(ops.CodeConflict, "%s was modified since it was read", p)
 	}
 	return nil
 }
 
-// writeChecked overwrites p atomically after verifying its mtime.
-func writeChecked(p string, data []byte, expect int64) error {
-	if err := checkMtime(p, expect); err != nil {
+// writeChecked overwrites p atomically after verifying it still holds orig
+// (read at mtime expect).
+func writeChecked(p string, data []byte, expect int64, orig []byte) error {
+	if err := checkUnchanged(p, expect, orig); err != nil {
 		return err
 	}
 	st, err := os.Stat(p)
