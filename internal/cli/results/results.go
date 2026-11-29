@@ -15,6 +15,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/banorton/gote/internal/query"
+	"github.com/banorton/gote/internal/tty"
 	"github.com/banorton/gote/internal/tui/menu"
 )
 
@@ -48,10 +49,7 @@ type Style struct {
 }
 
 // IsTTY reports whether w is a terminal; tests replace it.
-var IsTTY = func(w io.Writer) bool {
-	f, ok := w.(*os.File)
-	return ok && term.IsTerminal(int(f.Fd()))
-}
+var IsTTY = tty.IsTerminal
 
 // StyleFor picks color and width for w: escapes and the real terminal width on
 // a terminal, plain text at a fixed width otherwise.

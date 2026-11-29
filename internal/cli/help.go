@@ -62,5 +62,9 @@ func (r *registry) help(c *Ctx, args []string) error {
 }
 
 func helpEntry(cmd *Command) map[string]any {
-	return map[string]any{"name": cmd.Name, "aliases": cmd.Aliases, "summary": cmd.Summary, "usage": cmd.Usage}
+	aliases := cmd.Aliases
+	if aliases == nil {
+		aliases = []string{}
+	}
+	return map[string]any{"name": cmd.Name, "aliases": aliases, "summary": cmd.Summary, "usage": cmd.Usage}
 }

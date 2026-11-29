@@ -25,8 +25,6 @@ import (
 	gweb "github.com/banorton/gote/web"
 )
 
-const cookieName = "gote_t"
-
 type settings struct {
 	lock      sync.Locker
 	stateFile bool
@@ -239,6 +237,10 @@ func badPath(p string) bool {
 	return false
 }
 
+// cookieName is per port: cookies ignore ports, so two listeners on 127.0.0.1
+// would otherwise overwrite each other's token.
+func (s *Server) cookieName() string { return fmt.Sprintf("gote_t_%d", s.port) }
+
 func (s *Server) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !s.hostOK(r.Host) {
@@ -248,7 +250,7 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		tok, fromQuery := r.URL.Query().Get("t"), false
 		if tok != "" {
 			fromQuery = true
-		} else if c, err := r.Cookie(cookieName); err == nil {
+		} else if c, err := r.Cookie(s.cookieName()); err == nil {
 			tok = c.Value
 		}
 		if !s.tokenOK(tok) {
@@ -256,7 +258,7 @@ func (s *Server) guard(next http.Handler) http.Handler {
 			return
 		}
 		if fromQuery {
-			http.SetCookie(w, &http.Cookie{Name: cookieName, Value: s.token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+			http.SetCookie(w, &http.Cookie{Name: s.cookieName(), Value: s.token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
 		}
 		switch r.Method {
 		case http.MethodGet, http.MethodHead:

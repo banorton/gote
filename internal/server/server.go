@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -22,6 +21,8 @@ import (
 
 	"github.com/banorton/gote/internal/client"
 	"github.com/banorton/gote/internal/dates"
+	"github.com/banorton/gote/internal/httpjson"
+	"github.com/banorton/gote/internal/index"
 	"github.com/banorton/gote/internal/ops"
 )
 
@@ -29,6 +30,8 @@ var ErrAlreadyRunning = errors.New("server already running")
 
 type Options struct {
 	Version, SocketPath, LockPath, LogPath string
+	// ConfigHash fingerprints the config the server was started with.
+	ConfigHash string
 	// Open builds the op environment once the lock is held; the returned func releases it.
 	Open     func() (*ops.Env, func(), error)
 	Debounce time.Duration
@@ -234,19 +237,22 @@ func raiseFDLimit(l *log.Logger) {
 func (s *Server) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/version", func(w http.ResponseWriter, r *http.Request) {
-		info := client.ServerInfo{Version: s.o.Version, PID: os.Getpid(), Started: dates.Format(s.started)}
+		info := client.ServerInfo{Version: s.o.Version, PID: os.Getpid(), Started: dates.Format(s.started), Config: s.o.ConfigHash}
 		if f := s.webClients.Load(); f != nil {
 			info.WebClients = (*f)()
 		}
-		writeJSON(w, http.StatusOK, info)
+		httpjson.Write(w, http.StatusOK, info)
 	})
 	mux.HandleFunc("POST /v1/shutdown", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, struct{}{})
+		httpjson.Write(w, http.StatusOK, struct{}{})
 		go s.shutdown()
 	})
 	mux.HandleFunc("POST /v1/op/{name...}", s.handleOp)
 	return mux
 }
+
+// maxOpBody bounds an op request body.
+var maxOpBody int64 = 64 << 20
 
 func (s *Server) handleOp(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
@@ -255,8 +261,13 @@ func (s *Server) handleOp(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, ops.Errorf(ops.CodeNotFound, "unknown op %q", name))
 		return
 	}
-	body, err := io.ReadAll(r.Body)
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxOpBody))
 	if err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			writeErr(w, ops.Errorf(ops.CodeInvalid, "%s: request body too large (limit %d bytes)", name, maxOpBody))
+			return
+		}
 		writeErr(w, ops.Errorf(ops.CodeInvalid, "%s: read body: %v", name, err))
 		return
 	}
@@ -276,12 +287,6 @@ func (s *Server) handleOp(w http.ResponseWriter, r *http.Request) {
 	w.Write(data)
 }
 
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(v)
-}
-
 func writeErr(w http.ResponseWriter, err error) {
 	var oe *ops.Error
 	if !errors.As(err, &oe) {
@@ -296,7 +301,7 @@ func writeErr(w http.ResponseWriter, err error) {
 	case ops.CodeConflict:
 		status = http.StatusConflict
 	}
-	writeJSON(w, status, map[string]any{"error": oe})
+	httpjson.Write(w, status, map[string]any{"error": oe})
 }
 
 func (s *Server) startWatch() (*fsnotify.Watcher, error) {
@@ -358,12 +363,7 @@ func hidden(root, path string) bool {
 	if err != nil || rel == "." {
 		return false
 	}
-	for _, seg := range strings.Split(rel, string(filepath.Separator)) {
-		if strings.HasPrefix(seg, ".") {
-			return true
-		}
-	}
-	return false
+	return index.Hidden(filepath.ToSlash(rel))
 }
 
 func addTree(w *fsnotify.Watcher, root, dir string) error {

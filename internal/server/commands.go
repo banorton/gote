@@ -55,6 +55,7 @@ func runServe(c *cli.Ctx, args []string) error {
 	}
 	s := New(Options{
 		Version:    cli.Version,
+		ConfigHash: cfg.Fingerprint,
 		SocketPath: sock,
 		LockPath:   filepath.Join(state, "server.lock"),
 		LogPath:    filepath.Join(state, "server.log"),

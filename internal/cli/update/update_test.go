@@ -147,15 +147,16 @@ func newFixture(t *testing.T, current, latest string) *fixture {
 		t.Fatal(err)
 	}
 
-	oldBase, oldAPI, oldDL, oldExe, oldVer := apiBase, apiClient, downloadClient, executable, cli.Version
+	oldBase, oldAPI, oldDL, oldExe, oldVer, oldCheck := apiBase, apiClient, downloadClient, executable, cli.Version, urlCheck
 	apiBase, apiClient, downloadClient = f.srv.URL, f.srv.Client(), f.srv.Client()
+	urlCheck = func(string) error { return nil }
 	executable = func() (string, error) { return f.target, nil }
 	cli.Version = current
 	f.server = &fakeServer{}
 	oldHooks := hooks
 	hooks = f.server.hooks()
 	t.Cleanup(func() {
-		apiBase, apiClient, downloadClient, executable, cli.Version = oldBase, oldAPI, oldDL, oldExe, oldVer
+		apiBase, apiClient, downloadClient, executable, cli.Version, urlCheck = oldBase, oldAPI, oldDL, oldExe, oldVer, oldCheck
 		hooks = oldHooks
 	})
 	return f
@@ -541,4 +542,39 @@ func TestUpdateNoopLeavesServerAlone(t *testing.T) {
 	if _, _, err := runCmd(); err != nil || len(f.server.calls) != 0 {
 		t.Fatalf("err=%v calls=%v", err, f.server.calls)
 	}
+}
+
+func TestDownloadURLsMustBeGitHubHTTPS(t *testing.T) {
+	for raw, ok := range map[string]bool{
+		"https://github.com/banorton/gote/releases/download/v1/gote": true,
+		"https://objects.githubusercontent.com/x":                    true,
+		"http://github.com/x":                                        false,
+		"https://evil.example/x":                                     false,
+		"https://github.com.evil.example/x":                          false,
+		"https://evilgithubusercontent.com/x":                        false,
+		"https://127.0.0.1:1/x":                                      false,
+	} {
+		if err := checkGitHubURL(raw); (err == nil) != ok {
+			t.Errorf("%s: %v", raw, err)
+		}
+	}
+	req, _ := http.NewRequest("GET", "http://objects.githubusercontent.com/x", nil)
+	if checkRedirect(req, nil) == nil {
+		t.Error("http redirect accepted")
+	}
+	req, _ = http.NewRequest("GET", "https://objects.githubusercontent.com/x", nil)
+	if err := checkRedirect(req, nil); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestUpdateRefusesNonGitHubAssetURL(t *testing.T) {
+	f := newFixture(t, "v1.0.0", "v1.1.0")
+	urlCheck = checkGitHubURL
+	orig := read(t, f.target)
+	_, _, err := runCmd()
+	if err == nil || !strings.Contains(err.Error(), "refusing download URL") {
+		t.Fatalf("%v", err)
+	}
+	assertUntouched(t, f, orig)
 }

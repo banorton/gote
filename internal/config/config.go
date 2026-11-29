@@ -1,6 +1,8 @@
 package config
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -23,6 +25,9 @@ type Config struct {
 	// DateFormat is how created:/modified: filter values are written: iso or compact.
 	DateFormat string   `yaml:"date_format"`
 	Semantic   Semantic `yaml:"semantic"`
+
+	// Fingerprint identifies the config file bytes this value was loaded from.
+	Fingerprint string `yaml:"-" json:"-"`
 }
 
 type Semantic struct {
@@ -115,7 +120,7 @@ func (s *Semantic) validate() error {
 }
 
 // KeyFileWarning returns a one-line warning when an inline api_key sits in a
-// config file readable by group or other; empty otherwise.
+// config file with any group or other permission bit set; empty otherwise.
 func (c *Config) KeyFileWarning() string {
 	if c.Semantic.APIKey == "" {
 		return ""
@@ -125,7 +130,20 @@ func (c *Config) KeyFileWarning() string {
 	if err != nil || st.Mode().Perm()&0o077 == 0 {
 		return ""
 	}
-	return fmt.Sprintf("gote: warning: %s contains api_key and is accessible by group/other (mode %o); run chmod 600", p, st.Mode().Perm())
+	return fmt.Sprintf("gote: warning: %s contains api_key and has group or other permission bits (mode %o); run chmod 600", p, st.Mode().Perm())
+}
+
+// validDiagramDir requires a relative, local path with no dot segments.
+func validDiagramDir(d string) error {
+	if d == "" || filepath.IsAbs(d) || !filepath.IsLocal(d) {
+		return fmt.Errorf("must be a relative path inside notes_dir, got %q", d)
+	}
+	for _, seg := range strings.Split(filepath.ToSlash(d), "/") {
+		if strings.HasPrefix(seg, ".") {
+			return fmt.Errorf("must not contain dot segments, got %q", d)
+		}
+	}
+	return nil
 }
 
 func Path() string { return filepath.Join(paths.ConfigDir(), "config.yaml") }
@@ -139,7 +157,8 @@ func Load() (*Config, error) {
 		}
 		return nil, fmt.Errorf("read config %s: %w", p, err)
 	}
-	c := Config{Server: true, DiagramDir: "diagrams", DiagramPNG: PNGCache, DateFormat: dates.ISO}
+	sum := sha256.Sum256(data)
+	c := Config{Fingerprint: hex.EncodeToString(sum[:8]), Server: true, DiagramDir: "diagrams", DiagramPNG: PNGCache, DateFormat: dates.ISO}
 	if err := yaml.UnmarshalWithOptions(data, &c, yaml.Strict()); err != nil {
 		return nil, fmt.Errorf("parse config %s: %w", p, err)
 	}
@@ -152,6 +171,12 @@ func Load() (*Config, error) {
 			return nil, fmt.Errorf("config %s: expand ~ in notes_dir: %w", p, err)
 		}
 		c.NotesDir = filepath.Join(h, strings.TrimPrefix(c.NotesDir, "~"))
+	}
+	if !filepath.IsAbs(c.NotesDir) {
+		return nil, fmt.Errorf("config %s: notes_dir: must be an absolute path or start with ~, got %q", p, c.NotesDir)
+	}
+	if err := validDiagramDir(c.DiagramDir); err != nil {
+		return nil, fmt.Errorf("config %s: diagram_dir: %w", p, err)
 	}
 	switch c.DiagramPNG {
 	case PNGCache, PNGSidecar, PNGOff:

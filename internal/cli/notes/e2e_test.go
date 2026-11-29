@@ -449,3 +449,21 @@ func TestTodayIsAliasOfDaily(t *testing.T) {
 		t.Fatalf("today must alias daily: %v %v", cmd, d)
 	}
 }
+
+func TestConfigRedactsAPIKey(t *testing.T) {
+	s := newSandbox(t)
+	p := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "gote", "config.yaml")
+	body := "notes_dir: " + s.notes + "\nsemantic:\n  provider: openai\n  api_key: sk-supersecret1234\n  api_key_env: OPENAI_API_KEY\n"
+	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"config"}, {"config", "--json"}} {
+		code, out := s.run(args...)
+		if code != 0 || strings.Contains(out, "supersecret") {
+			t.Fatalf("%v: %d %s", args, code, out)
+		}
+		if !strings.Contains(out, "redacted") || !strings.Contains(out, "api_key_env: OPENAI_API_KEY") {
+			t.Fatalf("%v: %s", args, out)
+		}
+	}
+}

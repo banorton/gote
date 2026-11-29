@@ -14,6 +14,7 @@ import (
 
 	"github.com/banorton/gote/internal/config"
 	"github.com/banorton/gote/internal/excal/render"
+	"github.com/banorton/gote/internal/fsutil"
 	"github.com/banorton/gote/internal/index"
 	"github.com/banorton/gote/internal/ops"
 	"github.com/banorton/gote/internal/paths"
@@ -93,7 +94,7 @@ func Ensure(env *ops.Env, id string) (RenderResp, error) {
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		return RenderResp{}, ops.Errorf(ops.CodeInternal, "create %s: %v", filepath.Dir(out), err)
 	}
-	if err := writeAtomic(out, data, 0o644); err != nil {
+	if err := fsutil.WriteFileAtomic(out, data, 0o644); err != nil {
 		return RenderResp{}, ops.Errorf(ops.CodeInternal, "write %s: %v", out, err)
 	}
 	return RenderResp{ID: id, Path: out, Width: w, Height: h, Fresh: true}, nil

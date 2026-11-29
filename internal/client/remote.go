@@ -77,6 +77,8 @@ type ServerInfo struct {
 	Version string `json:"version"`
 	PID     int    `json:"pid"`
 	Started string `json:"started"`
+	// Config fingerprints the config file the server loaded.
+	Config string `json:"config"`
 	// WebClients is the number of open web-view streams (note and editor tabs).
 	WebClients int `json:"web_clients"`
 }
@@ -123,6 +125,9 @@ func WaitGone(socket string, d time.Duration) error {
 
 type ConnectOpts struct {
 	Socket, Version string
+	// Config is the fingerprint of the config the caller loaded; a server
+	// running with a different one is replaced. Empty skips the comparison.
+	Config string
 	// Spawn starts a detached server; it need not wait for readiness.
 	Spawn func() error
 	// Zero values mean the defaults (2s stop, 3s start).
@@ -139,7 +144,7 @@ func Connect(o ConnectOpts) (Client, error) {
 		o.StartWait = 3 * time.Second
 	}
 	if info, err := Probe(o.Socket); err == nil {
-		if info.Version == o.Version {
+		if info.Version == o.Version && (o.Config == "" || info.Config == o.Config) {
 			return Remote(o.Socket), nil
 		}
 		if err := Shutdown(o.Socket); err != nil {
@@ -158,6 +163,9 @@ func Connect(o ConnectOpts) (Client, error) {
 		if err == nil {
 			if info.Version != o.Version {
 				return nil, fmt.Errorf("spawned server reports version %s, want %s", info.Version, o.Version)
+			}
+			if o.Config != "" && info.Config != o.Config {
+				return nil, fmt.Errorf("spawned server reports config %s, want %s", info.Config, o.Config)
 			}
 			return Remote(o.Socket), nil
 		}
@@ -192,6 +200,7 @@ func SpawnBinary(exe, logPath string) error {
 	}
 	defer log.Close()
 	cmd := exec.Command(exe, "serve")
+	cmd.Dir = "/"
 	cmd.Stdout, cmd.Stderr = log, log
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {

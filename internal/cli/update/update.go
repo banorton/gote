@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,10 +37,36 @@ const (
 // configurable from env or user config.
 var (
 	apiBase        = "https://api.github.com"
-	apiClient      = &http.Client{Timeout: 15 * time.Second}
-	downloadClient = &http.Client{Timeout: 10 * time.Minute}
+	apiClient      = &http.Client{Timeout: 15 * time.Second, CheckRedirect: checkRedirect}
+	downloadClient = &http.Client{Timeout: 10 * time.Minute, CheckRedirect: checkRedirect}
 	executable     = os.Executable
+	// urlCheck vets every asset and checksum URL taken from the release JSON.
+	urlCheck = checkGitHubURL
 )
+
+func githubHost(h string) bool {
+	return h == "github.com" || strings.HasSuffix(h, ".githubusercontent.com")
+}
+
+// checkGitHubURL requires https on a GitHub host.
+func checkGitHubURL(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return fmt.Errorf("invalid download URL %q: %w", raw, err)
+	}
+	if u.Scheme != "https" || !githubHost(u.Hostname()) {
+		return fmt.Errorf("refusing download URL %q: must be https on github.com or githubusercontent.com", raw)
+	}
+	return nil
+}
+
+// checkRedirect refuses any hop that is not https on a GitHub host.
+func checkRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	return checkGitHubURL(req.URL.String())
+}
 
 // serverHooks are the seams for talking to the background server; tests replace them.
 type serverHooks struct {
@@ -252,6 +279,11 @@ func runUpdate(c *cli.Ctx, force bool) error {
 	sumsURL := rel.asset(sumsAssetName)
 	if sumsURL == "" {
 		return fmt.Errorf("release %s has no %s asset; refusing to install unverified binary", rel.Tag, sumsAssetName)
+	}
+	for _, u := range []string{assetURL, sumsURL} {
+		if err := urlCheck(u); err != nil {
+			return err
+		}
 	}
 	sums, err := downloadBytes(sumsURL)
 	if err != nil {

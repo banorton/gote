@@ -181,3 +181,51 @@ func TestTagsAddRemoveEditOnlyTags(t *testing.T) {
 		t.Fatalf("%+v", nl)
 	}
 }
+
+func sameTickEdit(t *testing.T, p, content string) {
+	t.Helper()
+	st, err := os.Stat(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(p, st.ModTime(), st.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRenameConflictOnSameMtimeEdit(t *testing.T) {
+	h := newHarness(t)
+	h.write("a.md", "see [[b]]\n")
+	h.write("b.md", "bee\n")
+	h.reconcile()
+	for _, content := range []string{"see [[b]] and more text\n", "see [[b]]!\n"} {
+		sameTickEdit(t, filepath.Join(h.dir, "a.md"), content)
+		h.wantCode("notes.rename", RenameReq{ID: "b.md", New: "c"}, "conflict")
+		if !h.exists("b.md") || h.read("a.md") != content {
+			t.Fatal("rename went ahead over a same-mtime edit")
+		}
+	}
+}
+
+func TestWriteCheckedDetectsSameMtimeEdit(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "a.md")
+	os.WriteFile(p, []byte("one\n"), 0o644)
+	orig, mt, err := readFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sameTickEdit(t, p, "two\n")
+	if err := writeChecked(p, []byte("new\n"), mt, orig); err == nil {
+		t.Fatal("same-size same-mtime edit not detected")
+	}
+	if b, _ := os.ReadFile(p); string(b) != "two\n" {
+		t.Fatalf("%q", b)
+	}
+	sameTickEdit(t, p, "one\n")
+	if err := writeChecked(p, []byte("new\n"), mt, orig); err != nil {
+		t.Fatal(err)
+	}
+}

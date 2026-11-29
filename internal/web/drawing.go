@@ -2,7 +2,6 @@ package web
 
 import (
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -12,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/banorton/gote/internal/excal"
+	"github.com/banorton/gote/internal/fsutil"
+	"github.com/banorton/gote/internal/httpjson"
 	"github.com/banorton/gote/internal/note"
 )
 
@@ -69,7 +70,7 @@ func (s *Server) handleDrawingGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// mtime_ns is a string: unix nanoseconds exceed 2^53 and JS would round a number.
-	writeJSON(w, http.StatusOK, struct {
+	httpjson.Write(w, http.StatusOK, struct {
 		Scene   json.RawMessage `json:"scene"`
 		MtimeNS string          `json:"mtime_ns"`
 	}{src, strconv.FormatInt(fi.ModTime().UnixNano(), 10)})
@@ -116,6 +117,13 @@ func (s *Server) handleDrawingPut(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "read %s: %v", id, err)
 		return
 	}
+	if edited, err := s.env.Index.SameTickEdit(r.Context(), id, existing, fi.ModTime().UnixNano()); err != nil {
+		fail(w, http.StatusInternalServerError, "lookup %s: %v", id, err)
+		return
+	} else if edited {
+		fail(w, http.StatusConflict, "%s changed on disk since it was indexed", id)
+		return
+	}
 	// Excalidraw drops unknown top-level keys on save; keep gote's from disk.
 	if merged, err := excal.CarryGote(existing, body); err != nil {
 		if _, derr := excal.Decode(existing); derr == nil {
@@ -125,7 +133,7 @@ func (s *Server) handleDrawingPut(w http.ResponseWriter, r *http.Request) {
 	} else {
 		body = merged
 	}
-	if err := writeAtomic(abs, body, fi.Mode().Perm()); err != nil {
+	if err := fsutil.WriteFileAtomic(abs, body, fi.Mode().Perm()); err != nil {
 		fail(w, http.StatusInternalServerError, "write %s: %v", id, err)
 		return
 	}
@@ -138,45 +146,5 @@ func (s *Server) handleDrawingPut(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "index %s: %v", id, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"mtime_ns": strconv.FormatInt(nfi.ModTime().UnixNano(), 10)})
-}
-
-// writeAtomic replaces path via a hidden temp file in the same directory, so
-// a crash never leaves a half-written drawing and watchers ignore the temp.
-func writeAtomic(path string, data []byte, perm os.FileMode) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".gote-write-*")
-	if err != nil {
-		return err
-	}
-	name := tmp.Name()
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		os.Remove(name)
-		return err
-	}
-	if err := tmp.Chmod(perm); err != nil {
-		tmp.Close()
-		os.Remove(name)
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		os.Remove(name)
-		return err
-	}
-	if err := os.Rename(name, path); err != nil {
-		os.Remove(name)
-		return err
-	}
-	return nil
-}
-
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	b, err := json.Marshal(v)
-	if err != nil {
-		fail(w, http.StatusInternalServerError, "encode: %v", err)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	fmt.Fprintln(w, string(b))
+	httpjson.Write(w, http.StatusOK, map[string]string{"mtime_ns": strconv.FormatInt(nfi.ModTime().UnixNano(), 10)})
 }

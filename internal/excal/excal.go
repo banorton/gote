@@ -44,6 +44,8 @@ type Element struct {
 // handler carries this object across editor saves.
 type Gote struct {
 	Description string `json:"description,omitempty"`
+	// Semantic false keeps the drawing out of embeddings.
+	Semantic *bool `json:"semantic,omitempty"`
 }
 
 type Doc struct {
@@ -123,6 +125,9 @@ func ParseNote(id string, src []byte) note.Note {
 	if err != nil {
 		n.ParseErr = err.Error()
 		return n
+	}
+	if d.Gote.Semantic != nil {
+		n.Semantic = *d.Gote.Semantic
 	}
 	var texts, linkSrc []string
 	for _, e := range d.liveInOrder() {

@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	fz "github.com/banorton/gote/internal/fuzzy"
+	"github.com/banorton/gote/internal/shellwords"
 )
 
 type Mode int
@@ -95,8 +96,8 @@ func Run(cfg Config) error {
 
 // SupportsLine reports whether the editor command takes a +<line> argument.
 func SupportsLine(editor string) bool {
-	f := strings.Fields(editor)
-	if len(f) == 0 {
+	f, err := shellwords.Split(editor)
+	if err != nil {
 		return false
 	}
 	switch filepath.Base(f[0]) {

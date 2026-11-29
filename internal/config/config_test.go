@@ -160,6 +160,13 @@ func TestKeyFileWarning(t *testing.T) {
 	if !strings.Contains(w, cfg) || strings.Contains(w, "sk-secret") {
 		t.Fatalf("%q", w)
 	}
+	if !strings.Contains(w, "group or other permission") {
+		t.Fatalf("%q", w)
+	}
+	os.Chmod(cfg, 0o620)
+	if w := c.KeyFileWarning(); w == "" {
+		t.Fatal("group-writable config did not warn")
+	}
 	os.Chmod(cfg, 0o600)
 	if w := c.KeyFileWarning(); w != "" {
 		t.Fatalf("%q", w)
@@ -199,5 +206,28 @@ func TestDateFormatDefaultAndValidation(t *testing.T) {
 	setup(t, "notes_dir: NOTES\ndate_format: us\n")
 	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "date_format") || !strings.Contains(err.Error(), "us") {
 		t.Fatalf("%v", err)
+	}
+}
+
+func TestRelativeNotesDirRejected(t *testing.T) {
+	setup(t, "notes_dir: notes\n")
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "notes_dir") || !strings.Contains(err.Error(), "absolute") {
+		t.Fatalf("%v", err)
+	}
+}
+
+func TestDiagramDirValidated(t *testing.T) {
+	for _, d := range []string{"/abs", "../up", "a/../b", "a/.hidden", ".hidden", "."} {
+		setup(t, "notes_dir: NOTES\ndiagram_dir: "+d+"\n")
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "diagram_dir") {
+			t.Errorf("%q: %v", d, err)
+		}
+	}
+	for _, d := range []string{"diagrams", "a/b"} {
+		setup(t, "notes_dir: NOTES\ndiagram_dir: "+d+"\n")
+		if _, err := Load(); err != nil {
+			t.Errorf("%q: %v", d, err)
+		}
 	}
 }

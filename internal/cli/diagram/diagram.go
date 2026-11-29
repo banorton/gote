@@ -9,8 +9,6 @@ import (
 	"os"
 	"strings"
 
-	"golang.org/x/term"
-
 	"github.com/banorton/gote/internal/cli"
 	"github.com/banorton/gote/internal/cli/results"
 	"github.com/banorton/gote/internal/cli/search"
@@ -20,6 +18,7 @@ import (
 	"github.com/banorton/gote/internal/ops"
 	_ "github.com/banorton/gote/internal/ops/diagram"
 	opsearch "github.com/banorton/gote/internal/ops/search"
+	"github.com/banorton/gote/internal/tty"
 	"github.com/banorton/gote/internal/tui/menu"
 )
 
@@ -224,9 +223,7 @@ func describe(c *cli.Ctx, args []string) error {
 
 const searchUsage = "usage: gote diagram search [--all] [-l]   finder over all drawings\n       gote diagram search [-n <limit>] [--all] [-l] <words>...   fuzzy on drawing titles and paths; filters like tag:x narrow first (filters only: finder)\n       gote diagram search [-n <limit>] [--all] [-l] -t <query>...   full-text with filters (labels + description)\n       gote diagram search [-n <limit>] [--all] [-l] -s <query>...   semantic"
 
-func stdinIsTTY() bool { return term.IsTerminal(int(os.Stdin.Fd())) }
-
-func interactive(c *cli.Ctx) bool { return !c.JSON && results.IsTTY(c.Out) && stdinIsTTY() }
+func interactive(c *cli.Ctx) bool { return !c.JSON && results.IsTTY(c.Out) && tty.Stdin() }
 
 func searchCmd(c *cli.Ctx, args []string) error {
 	fs := c.FlagSet("diagram search")

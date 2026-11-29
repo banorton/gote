@@ -48,12 +48,14 @@ func same(a, b []stamp) bool {
 	return true
 }
 
+// maxStreams bounds concurrent SSE streams; each holds a goroutine and a file watch.
+var maxStreams = 64
+
 // Clients is the number of open event streams; every note and editor page holds one.
 func (s *Server) Clients() int { return int(s.clients.Load()) }
 
 // handleEvents streams "reload" when the note or a drawing it embeds changes.
-// It polls file stamps; Notify wakes it early. After Phase 7 lands, the main
-// session should call Notify from an index.OnReconcile hook.
+// It polls file stamps; Notify wakes it early.
 func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("id")
 	if _, ok := s.kindOf(id); !ok {
@@ -70,9 +72,13 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "watch %s: %v", id, err)
 		return
 	}
-	snap := s.snapshot(ids)
-	s.clients.Add(1)
+	if s.clients.Add(1) > int64(maxStreams) {
+		s.clients.Add(-1)
+		fail(w, http.StatusServiceUnavailable, "too many open event streams")
+		return
+	}
 	defer s.clients.Add(-1)
+	snap := s.snapshot(ids)
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("X-Accel-Buffering", "no")

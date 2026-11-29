@@ -12,11 +12,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"golang.org/x/term"
-
 	"github.com/banorton/gote/internal/cli"
 	"github.com/banorton/gote/internal/ops"
 	opsnotes "github.com/banorton/gote/internal/ops/notes"
+	"github.com/banorton/gote/internal/shellwords"
+	"github.com/banorton/gote/internal/tty"
 )
 
 var stdin io.Reader = os.Stdin
@@ -62,62 +62,6 @@ func need(args []string, usage string) (string, error) {
 	return n, nil
 }
 
-// splitCommand splits an editor command with shell word rules (quotes and
-// backslash escapes) so values like `code -w` work.
-func splitCommand(s string) ([]string, error) {
-	var words []string
-	var cur strings.Builder
-	inWord := false
-	var quote rune
-	rs := []rune(s)
-	for i := 0; i < len(rs); i++ {
-		r := rs[i]
-		switch {
-		case quote == '\'':
-			if r == '\'' {
-				quote = 0
-			} else {
-				cur.WriteRune(r)
-			}
-		case quote == '"':
-			switch {
-			case r == '"':
-				quote = 0
-			case r == '\\' && i+1 < len(rs) && strings.ContainsRune("\"\\$`", rs[i+1]):
-				i++
-				cur.WriteRune(rs[i])
-			default:
-				cur.WriteRune(r)
-			}
-		case r == '\'' || r == '"':
-			quote, inWord = r, true
-		case r == '\\' && i+1 < len(rs):
-			i++
-			cur.WriteRune(rs[i])
-			inWord = true
-		case r == ' ' || r == '\t':
-			if inWord {
-				words = append(words, cur.String())
-				cur.Reset()
-				inWord = false
-			}
-		default:
-			cur.WriteRune(r)
-			inWord = true
-		}
-	}
-	if quote != 0 {
-		return nil, fmt.Errorf("unterminated quote in editor command %q", s)
-	}
-	if inWord {
-		words = append(words, cur.String())
-	}
-	if len(words) == 0 {
-		return nil, fmt.Errorf("empty editor command")
-	}
-	return words, nil
-}
-
 func editorCmd(c *cli.Ctx) string {
 	if c.Cfg != nil && c.Cfg.Editor != "" {
 		return c.Cfg.Editor
@@ -129,7 +73,7 @@ func editorCmd(c *cli.Ctx) string {
 }
 
 func runEditor(c *cli.Ctx, file string) error {
-	words, err := splitCommand(editorCmd(c))
+	words, err := shellwords.Split(editorCmd(c))
 	if err != nil {
 		return err
 	}
@@ -156,10 +100,7 @@ func editNote(c *cli.Ctx, id, path string) error {
 	return call(c, "notes.visit", opsnotes.IDReq{ID: id}, nil)
 }
 
-var isTTY = func(w io.Writer) bool {
-	f, ok := w.(*os.File)
-	return ok && term.IsTerminal(int(f.Fd()))
-}
+var isTTY = tty.IsTerminal
 
 // headless reports whether the editor must not be launched: --json or a
 // non-terminal stdout (agents, pipes).

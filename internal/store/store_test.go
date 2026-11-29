@@ -1,6 +1,7 @@
 package store
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -117,5 +118,29 @@ func TestChunksCacheAndEmbeddingsState(t *testing.T) {
 	s.Close()
 	if _, err := Open(p); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestDBFilesArePrivate(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "gote.db")
+	if err := os.WriteFile(p, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st, err := Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if _, err := st.DB.Exec("CREATE TABLE IF NOT EXISTS zz(a)"); err != nil {
+		t.Fatal(err)
+	}
+	for _, suf := range []string{"", "-wal", "-shm"} {
+		fi, err := os.Stat(p + suf)
+		if err != nil {
+			continue
+		}
+		if fi.Mode().Perm()&0o077 != 0 {
+			t.Errorf("%s mode %v", p+suf, fi.Mode().Perm())
+		}
 	}
 }

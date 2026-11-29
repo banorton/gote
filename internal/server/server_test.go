@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -86,6 +87,20 @@ func (r *running) stop(t *testing.T) {
 	case <-r.done:
 	case <-time.After(5 * time.Second):
 		t.Error("server did not stop")
+	}
+}
+
+func TestOpBodyCap(t *testing.T) {
+	old := maxOpBody
+	maxOpBody = 1024
+	t.Cleanup(func() { maxOpBody = old })
+	d := newDirs(t)
+	o := d.opts("v1")
+	start(t, o)
+	err := client.Remote(o.SocketPath).Call(context.Background(), "index.status",
+		map[string]string{"x": strings.Repeat("a", 4096)}, nil)
+	if err == nil || !strings.Contains(err.Error(), "too large") {
+		t.Fatalf("%v", err)
 	}
 }
 
@@ -325,6 +340,39 @@ func TestConnectMismatchShutsDownAndRespawns(t *testing.T) {
 	}
 	if err := c.Call(context.Background(), "index.status", nil, nil); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestConnectConfigMismatchRespawns(t *testing.T) {
+	d := newDirs(t)
+	o := d.opts("v1")
+	o.ConfigHash = "aaa"
+	old := start(t, o)
+	var fresh *running
+	_, err := client.Connect(client.ConnectOpts{
+		Socket: o.SocketPath, Version: "v1", Config: "bbb",
+		Spawn: func() error {
+			n := d.opts("v1")
+			n.ConfigHash = "bbb"
+			s := New(n)
+			ctx, cancel := context.WithCancel(context.Background())
+			fresh = &running{s, cancel, make(chan error, 1)}
+			go func() { fresh.done <- s.Run(ctx) }()
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { fresh.stop(t) })
+	select {
+	case <-old.done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("old server still running")
+	}
+	info, err := client.Probe(o.SocketPath)
+	if err != nil || info.Config != "bbb" {
+		t.Fatalf("%v %+v", err, info)
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/banorton/gote/internal/cli"
+	_ "github.com/banorton/gote/internal/cli/diagram"
 	_ "github.com/banorton/gote/internal/cli/search"
 	opsem "github.com/banorton/gote/internal/ops/semantic"
 	"github.com/banorton/gote/internal/semantic"
@@ -23,22 +24,32 @@ func init() {
 	wrapSearch()
 }
 
-// wrapSearch adds the open-key-file warning to `search -s` without editing the
-// search command; the blank import above guarantees it is registered first.
+// wrapSearch adds the open-key-file warning to `search -s` and
+// `diagram search -s` without editing those commands; the blank imports above
+// guarantee they are registered first.
 func wrapSearch() {
-	cmd, ok := cli.Lookup("search")
+	wrap("search", 0)
+	wrap("diagram", 1)
+}
+
+// wrap warns when -s/--semantic appears after skip leading arguments, which for
+// diagram is the "search" subcommand.
+func wrap(name string, skip int) {
+	cmd, ok := cli.Lookup(name)
 	if !ok {
-		panic("cli/semantic: search command not registered")
+		panic("cli/semantic: " + name + " command not registered")
 	}
 	inner := cmd.Run
 	cmd.Run = func(c *cli.Ctx, args []string) error {
-		for _, a := range args {
-			if a == "--" {
-				break
-			}
-			if a == "-s" || a == "--semantic" {
-				warnKeyFile(c)
-				break
+		if skip == 0 || (len(args) >= skip && args[0] == "search") {
+			for _, a := range args[skip:] {
+				if a == "--" {
+					break
+				}
+				if a == "-s" || a == "--semantic" {
+					warnKeyFile(c)
+					break
+				}
 			}
 		}
 		return inner(c, args)

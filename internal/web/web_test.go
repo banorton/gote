@@ -174,19 +174,20 @@ func TestTokenRequired(t *testing.T) {
 		t.Fatalf("valid token: %d", resp.StatusCode)
 	}
 	var ck *http.Cookie
+	cookie := fmt.Sprintf("gote_t_%d", f.srv.Port())
 	for _, c := range resp.Cookies() {
-		if c.Name == "gote_t" {
+		if c.Name == cookie {
 			ck = c
 		}
 	}
 	if ck == nil || ck.Value != f.srv.Token() || !ck.HttpOnly || ck.SameSite != http.SameSiteStrictMode {
 		t.Fatalf("cookie %+v", ck)
 	}
-	r := f.do("GET", "/n/a.md", nil, func(r *http.Request) { r.AddCookie(&http.Cookie{Name: "gote_t", Value: f.srv.Token()}) })
+	r := f.do("GET", "/n/a.md", nil, func(r *http.Request) { r.AddCookie(&http.Cookie{Name: cookie, Value: f.srv.Token()}) })
 	if r.Body.Close(); r.StatusCode != 200 {
 		t.Fatalf("cookie auth: %d", r.StatusCode)
 	}
-	r = f.do("GET", "/n/a.md", nil, func(r *http.Request) { r.AddCookie(&http.Cookie{Name: "gote_t", Value: "nope"}) })
+	r = f.do("GET", "/n/a.md", nil, func(r *http.Request) { r.AddCookie(&http.Cookie{Name: cookie, Value: "nope"}) })
 	if r.Body.Close(); r.StatusCode != 403 {
 		t.Fatalf("bad cookie: %d", r.StatusCode)
 	}
@@ -548,7 +549,6 @@ func bump(t *testing.T, p, content string) {
 func TestEventsNoteChangeReloadsWithinASecond(t *testing.T) {
 	f := newFixture(t)
 	s := f.events("a.md")
-	time.Sleep(100 * time.Millisecond)
 	s.expectQuiet(t, 400*time.Millisecond)
 	bump(t, filepath.Join(f.dir, "a.md"), "changed\n")
 	s.expectReload(t, time.Second)
@@ -557,7 +557,6 @@ func TestEventsNoteChangeReloadsWithinASecond(t *testing.T) {
 func TestEventsEmbeddedDrawingChangeReloads(t *testing.T) {
 	f := newFixture(t)
 	s := f.events("a.md")
-	time.Sleep(100 * time.Millisecond)
 	bump(t, filepath.Join(f.dir, filepath.FromSlash(drawingID)), sceneJSON+"\n")
 	s.expectReload(t, time.Second)
 }
@@ -565,9 +564,20 @@ func TestEventsEmbeddedDrawingChangeReloads(t *testing.T) {
 func TestEventsUnrelatedChangeIsQuiet(t *testing.T) {
 	f := newFixture(t)
 	s := f.events("b.md")
-	time.Sleep(100 * time.Millisecond)
 	bump(t, filepath.Join(f.dir, "a.md"), "changed\n")
 	s.expectQuiet(t, 600*time.Millisecond)
+}
+
+func TestEventsStreamCap(t *testing.T) {
+	old := maxStreams
+	maxStreams = 2
+	t.Cleanup(func() { maxStreams = old })
+	f := newFixture(t)
+	f.events("a.md")
+	f.events("b.md")
+	if c, _ := f.get("/events?id=a.md"); c != http.StatusServiceUnavailable {
+		t.Fatalf("third stream: %d", c)
+	}
 }
 
 func TestEventsUnknownID(t *testing.T) {
@@ -580,7 +590,6 @@ func TestEventsUnknownID(t *testing.T) {
 func TestNotifyWakesPollers(t *testing.T) {
 	f := newFixture(t, PollInterval(time.Hour))
 	s := f.events("b.md")
-	time.Sleep(100 * time.Millisecond)
 	bump(t, filepath.Join(f.dir, "b.md"), "changed\n")
 	s.expectQuiet(t, 200*time.Millisecond)
 	f.srv.Notify()
@@ -756,5 +765,27 @@ func TestEditorPageOpensEventStream(t *testing.T) {
 	_, body := f.get("/d/" + drawingID)
 	if want := `data-events="/events?id=` + url.QueryEscape(drawingID); !strings.Contains(body, want) {
 		t.Fatalf("editor page lacks %s:\n%s", want, body)
+	}
+}
+
+func TestPutConflictOnSameMtimeEdit(t *testing.T) {
+	f := newFixture(t)
+	abs := filepath.Join(f.dir, filepath.FromSlash(drawingID))
+	if err := f.env.Index.IndexFile(drawingID); err != nil {
+		t.Fatal(err)
+	}
+	match := f.mtime(drawingID)
+	st, _ := os.Stat(abs)
+	src, _ := os.ReadFile(abs)
+	if err := os.WriteFile(abs, append(src, '\n'), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	os.Chtimes(abs, st.ModTime(), st.ModTime())
+	resp := f.do("PUT", f.tok("/api/drawing/"+drawingID), strings.NewReader(sceneJSON), func(r *http.Request) {
+		r.Header.Set("Origin", "http://"+f.srv.Addr())
+		r.Header.Set("If-Match", match)
+	})
+	if c := status(resp); c != 409 {
+		t.Fatalf("put over same-mtime edit: %d", c)
 	}
 }

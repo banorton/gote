@@ -13,8 +13,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 
-	"github.com/banorton/gote/internal/config"
 	"github.com/banorton/gote/internal/ops"
 )
 
@@ -101,7 +101,7 @@ func init() {
 		if err != nil {
 			return CreateResp{}, err
 		}
-		if err := writeChecked(p, nil, mt); err != nil {
+		if err := writeChecked(p, nil, mt, data); err != nil {
 			return resp, err
 		}
 		return resp, nil
@@ -218,6 +218,27 @@ func addFile(tw *tar.Writer, name, p string, info fs.FileInfo) error {
 	return err
 }
 
+// archivable reports whether a path relative to an archive root may be
+// exported and imported: no dot segments, except the quick note and the trash
+// tree of the notes root.
+func archivable(prefix, rel string) bool {
+	segs := strings.Split(rel, "/")
+	if prefix == "notes/" {
+		if rel == ".quick.md" {
+			return true
+		}
+		if segs[0] == ".trash" {
+			segs = segs[1:]
+		}
+	}
+	for _, s := range segs {
+		if s == "" || strings.HasPrefix(s, ".") {
+			return false
+		}
+	}
+	return true
+}
+
 func addTree(tw *tar.Writer, prefix, root, skip string) (int, error) {
 	n := 0
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
@@ -227,19 +248,29 @@ func addTree(tw *tar.Writer, prefix, root, skip string) (int, error) {
 			}
 			return err
 		}
-		if !d.Type().IsRegular() || p == skip {
+		if p == root {
 			return nil
 		}
 		rel, err := filepath.Rel(root, p)
 		if err != nil {
 			return err
 		}
+		rel = filepath.ToSlash(rel)
+		if d.IsDir() {
+			if strings.HasPrefix(d.Name(), ".") && !(prefix == "notes/" && rel == ".trash") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !d.Type().IsRegular() || p == skip || !archivable(prefix, rel) {
+			return nil
+		}
 		info, err := d.Info()
 		if err != nil {
 			return err
 		}
 		n++
-		return addFile(tw, prefix+filepath.ToSlash(rel), p, info)
+		return addFile(tw, prefix+rel, p, info)
 	})
 	return n, err
 }
@@ -278,9 +309,13 @@ func exportOp(ctx context.Context, env *ops.Env, r ExportReq) (ExportResp, error
 		return ExportResp{}, ops.Errorf(ops.CodeInternal, "encode pins: %v", err)
 	}
 
-	out, err := os.Create(r.Path)
+	out, err := os.OpenFile(r.Path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		return ExportResp{}, ops.Errorf(ops.CodeInternal, "create %s: %v", r.Path, err)
+	}
+	if err := out.Chmod(0o600); err != nil {
+		out.Close()
+		return ExportResp{}, ops.Errorf(ops.CodeInternal, "chmod %s: %v", r.Path, err)
 	}
 	defer out.Close()
 	gz := gzip.NewWriter(out)
@@ -297,14 +332,6 @@ func exportOp(ctx context.Context, env *ops.Env, r ExportReq) (ExportResp, error
 		return fail(err)
 	}
 	files += n
-	if cfg, err := os.ReadFile(config.Path()); err == nil {
-		if err := addBytes(tw, "config.yaml", cfg); err != nil {
-			return fail(err)
-		}
-		files++
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return fail(err)
-	}
 	if err := addBytes(tw, "pins.json", pinJSON); err != nil {
 		return fail(err)
 	}
@@ -320,43 +347,144 @@ func exportOp(ctx context.Context, env *ops.Env, r ExportReq) (ExportResp, error
 	return ExportResp{Path: r.Path, Files: files}, nil
 }
 
-func destFor(env *ops.Env, name string) (string, bool, error) {
+var (
+	maxImportFile  int64 = 1 << 30
+	maxImportTotal int64 = 2 << 30
+)
+
+func destFor(env *ops.Env, name string) (dst, root string, tpl bool, err error) {
 	clean := path.Clean(name)
 	if clean != strings.TrimSuffix(name, "/") || strings.HasPrefix(clean, "/") || clean == ".." || strings.HasPrefix(clean, "../") {
-		return "", false, ops.Errorf(ops.CodeInvalid, "unsafe path in archive: %q", name)
+		return "", "", false, ops.Errorf(ops.CodeInvalid, "unsafe path in archive: %q", name)
 	}
-	switch {
-	case strings.HasPrefix(clean, "notes/"):
-		return filepath.Join(env.Cfg.NotesDir, filepath.FromSlash(strings.TrimPrefix(clean, "notes/"))), true, nil
-	case strings.HasPrefix(clean, "templates/"):
-		return filepath.Join(TemplatesDir(), filepath.FromSlash(strings.TrimPrefix(clean, "templates/"))), true, nil
+	for _, prefix := range []string{"notes/", "templates/"} {
+		rel, ok := strings.CutPrefix(clean, prefix)
+		if !ok {
+			continue
+		}
+		if !archivable(prefix, rel) {
+			return "", "", false, ops.Errorf(ops.CodeInvalid, "unsafe path in archive: %q (hidden path)", name)
+		}
+		root = env.Cfg.NotesDir
+		if prefix == "templates/" {
+			root = TemplatesDir()
+		}
+		return filepath.Join(root, filepath.FromSlash(rel)), root, prefix == "templates/", nil
 	}
-	return "", false, nil
+	return "", "", false, nil
 }
 
-func importOp(ctx context.Context, env *ops.Env, r ImportReq) (ImportResp, error) {
-	f, err := os.Open(r.Path)
+// checkNoSymlinks fails if any existing component of dst below root is a symlink.
+func checkNoSymlinks(root, dst string) error {
+	rel, err := filepath.Rel(root, dst)
+	if err != nil {
+		return err
+	}
+	cur := root
+	for _, seg := range strings.Split(rel, string(filepath.Separator)) {
+		cur = filepath.Join(cur, seg)
+		st, err := os.Lstat(cur)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return ops.Errorf(ops.CodeInternal, "stat %s: %v", cur, err)
+		}
+		if st.Mode()&fs.ModeSymlink != 0 {
+			return ops.Errorf(ops.CodeInvalid, "refusing to write through symlink %s", cur)
+		}
+	}
+	return nil
+}
+
+func openArchive(path string) (*os.File, *tar.Reader, error) {
+	f, err := os.Open(path)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return ImportResp{}, ops.Errorf(ops.CodeNotFound, "archive %s not found", r.Path)
+			return nil, nil, ops.Errorf(ops.CodeNotFound, "archive %s not found", path)
 		}
-		return ImportResp{}, ops.Errorf(ops.CodeInternal, "open %s: %v", r.Path, err)
-	}
-	defer f.Close()
-	if !r.Force {
-		es, err := os.ReadDir(env.Cfg.NotesDir)
-		if err != nil {
-			return ImportResp{}, ops.Errorf(ops.CodeInternal, "read notes dir: %v", err)
-		}
-		if len(es) > 0 {
-			return ImportResp{}, ops.Errorf(ops.CodeConflict, "notes dir %s is not empty; use force to import anyway", env.Cfg.NotesDir)
-		}
+		return nil, nil, ops.Errorf(ops.CodeInternal, "open %s: %v", path, err)
 	}
 	gz, err := gzip.NewReader(f)
 	if err != nil {
-		return ImportResp{}, ops.Errorf(ops.CodeInvalid, "%s is not a gzip archive: %v", r.Path, err)
+		f.Close()
+		return nil, nil, ops.Errorf(ops.CodeInvalid, "%s is not a gzip archive: %v", path, err)
 	}
-	tr := tar.NewReader(gz)
+	return f, tar.NewReader(gz), nil
+}
+
+func emptyNotesDir(dir string) (bool, error) {
+	es, err := os.ReadDir(dir)
+	if err != nil {
+		return false, err
+	}
+	for _, e := range es {
+		if e.Name() != ".DS_Store" {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+// validateArchive checks every entry before anything is written.
+func validateArchive(env *ops.Env, path string, force bool) error {
+	f, tr, err := openArchive(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	var total int64
+	for {
+		h, err := tr.Next()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return ops.Errorf(ops.CodeInvalid, "read archive: %v", err)
+		}
+		if h.Typeflag != tar.TypeReg {
+			continue
+		}
+		dst, root, tpl, err := destFor(env, h.Name)
+		if err != nil {
+			return err
+		}
+		if root == "" {
+			continue
+		}
+		if h.Size > maxImportFile {
+			return ops.Errorf(ops.CodeInvalid, "archive entry %q is %d bytes, over the %d byte limit", h.Name, h.Size, maxImportFile)
+		}
+		total += h.Size
+		if total > maxImportTotal {
+			return ops.Errorf(ops.CodeInvalid, "archive expands past the %d byte limit", maxImportTotal)
+		}
+		if tpl && !force {
+			if _, err := os.Lstat(dst); err == nil {
+				return ops.Errorf(ops.CodeConflict, "template %s already exists; use force to overwrite", dst)
+			}
+		}
+	}
+}
+
+func importOp(ctx context.Context, env *ops.Env, r ImportReq) (ImportResp, error) {
+	if !r.Force {
+		empty, err := emptyNotesDir(env.Cfg.NotesDir)
+		if err != nil {
+			return ImportResp{}, ops.Errorf(ops.CodeInternal, "read notes dir: %v", err)
+		}
+		if !empty {
+			return ImportResp{}, ops.Errorf(ops.CodeConflict, "notes dir %s is not empty; use force to import anyway", env.Cfg.NotesDir)
+		}
+	}
+	if err := validateArchive(env, r.Path, r.Force); err != nil {
+		return ImportResp{}, err
+	}
+	f, tr, err := openArchive(r.Path)
+	if err != nil {
+		return ImportResp{}, err
+	}
+	defer f.Close()
 	var pins []pinRow
 	files := 0
 	for {
@@ -371,26 +499,29 @@ func importOp(ctx context.Context, env *ops.Env, r ImportReq) (ImportResp, error
 			continue
 		}
 		if h.Name == "pins.json" {
-			if err := json.NewDecoder(tr).Decode(&pins); err != nil {
+			if err := json.NewDecoder(io.LimitReader(tr, maxImportFile)).Decode(&pins); err != nil {
 				return ImportResp{}, ops.Errorf(ops.CodeInvalid, "pins.json: %v", err)
 			}
 			continue
 		}
-		dst, ok, err := destFor(env, h.Name)
+		dst, root, _, err := destFor(env, h.Name)
 		if err != nil {
 			return ImportResp{}, err
 		}
-		if !ok {
+		if root == "" {
 			continue
+		}
+		if err := checkNoSymlinks(root, dst); err != nil {
+			return ImportResp{}, err
 		}
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 			return ImportResp{}, ops.Errorf(ops.CodeInternal, "create dir: %v", err)
 		}
-		out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
+		out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC|syscall.O_NOFOLLOW, 0o644)
 		if err != nil {
 			return ImportResp{}, ops.Errorf(ops.CodeInternal, "write %s: %v", dst, err)
 		}
-		if _, err := io.Copy(out, tr); err != nil {
+		if _, err := io.Copy(out, io.LimitReader(tr, h.Size)); err != nil {
 			out.Close()
 			return ImportResp{}, ops.Errorf(ops.CodeInternal, "write %s: %v", dst, err)
 		}

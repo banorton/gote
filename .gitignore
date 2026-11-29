@@ -1,7 +1,9 @@
-# Ignore all .txt files in the repository
-*.txt
 /gote
 local_docs/
 builds/
 /web/node_modules/
 /web/e2e/.results/
+.DS_Store
+*.test
+coverage.out
+.claude/settings.local.json

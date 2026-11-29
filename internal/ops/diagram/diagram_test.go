@@ -334,3 +334,20 @@ func TestDescribeConflictWhenFileChangedSinceIndexed(t *testing.T) {
 		t.Fatal("conflicting write applied")
 	}
 }
+
+func TestDescribeConflictOnSameMtimeEdit(t *testing.T) {
+	dir, env, c := setup(t)
+	writeFixture(t, dir, "a.excalidraw", "valid.excalidraw")
+	env.Index.Reconcile(context.Background())
+	p := filepath.Join(dir, "a.excalidraw")
+	st, _ := os.Stat(p)
+	src, _ := os.ReadFile(p)
+	if err := os.WriteFile(p, append(src, '\n'), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	os.Chtimes(p, st.ModTime(), st.ModTime())
+	_, err := describe(c, "a.excalidraw", "x", false)
+	if oe, ok := err.(*ops.Error); !ok || oe.Code != ops.CodeConflict {
+		t.Fatalf("%v", err)
+	}
+}

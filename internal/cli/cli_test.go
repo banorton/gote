@@ -191,3 +191,12 @@ func TestVersionAndHelpWorkWithoutConfig(t *testing.T) {
 		t.Fatalf("%d %s", code, out)
 	}
 }
+
+func TestHelpJSONAliasesNeverNull(t *testing.T) {
+	for _, args := range [][]string{{"help", "--json"}, {"help", "version", "--json"}} {
+		code, out, errs := runWith(std, args...)
+		if code != 0 || strings.Contains(out, `"aliases": null`) || !strings.Contains(out, `"aliases": []`) {
+			t.Fatalf("%v: %d %s %s", args, code, out, errs)
+		}
+	}
+}

@@ -106,6 +106,9 @@ func TestConfigDocListsEveryKey(t *testing.T) {
 	typ := reflect.TypeOf(config.Config{})
 	for i := 0; i < typ.NumField(); i++ {
 		key := strings.Split(typ.Field(i).Tag.Get("yaml"), ",")[0]
+		if key == "-" {
+			continue
+		}
 		if !strings.Contains(doc, "`"+key+"`") {
 			t.Errorf("docs/config.md does not document `%s`", key)
 		}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -54,6 +55,17 @@ var stateMigrations = []string{
 }
 
 func Open(path string) (*Store, error) {
+	// SQLite creates -wal and -shm with the mode of the db file, so a private
+	// db file keeps all three private.
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf("open db %s: %w", path, err)
+	}
+	if err := f.Chmod(0o600); err != nil {
+		f.Close()
+		return nil, fmt.Errorf("chmod db %s: %w", path, err)
+	}
+	f.Close()
 	q := url.Values{}
 	// busy_timeout must come first so it covers the journal_mode switch, which
 	// takes a lock. _txlock=immediate makes every transaction take the write
@@ -71,6 +83,12 @@ func Open(path string) (*Store, error) {
 	if err := retryBusy(s.init); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("init db %s: %w", path, err)
+	}
+	for _, suf := range []string{"-wal", "-shm"} {
+		if err := os.Chmod(path+suf, 0o600); err != nil && !os.IsNotExist(err) {
+			db.Close()
+			return nil, fmt.Errorf("chmod db %s: %w", path+suf, err)
+		}
 	}
 	return s, nil
 }

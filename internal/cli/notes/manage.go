@@ -3,6 +3,7 @@ package notes
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 
 	"github.com/banorton/gote/internal/cli"
@@ -299,6 +300,9 @@ func templateCmd(c *cli.Ctx, args []string) error {
 	return runEditor(c, r.Path)
 }
 
+// redactKey matches the value of an inline semantic.api_key line.
+var redactKey = regexp.MustCompile(`(?m)^(\s*api_key:[ \t]*).*$`)
+
 func configCmd(c *cli.Ctx, args []string) error {
 	if len(args) == 1 && args[0] == "edit" {
 		return configEditCmd(c, nil)
@@ -311,10 +315,11 @@ func configCmd(c *cli.Ctx, args []string) error {
 	if err != nil {
 		return fmt.Errorf("read config %s: %w", p, err)
 	}
+	text := redactKey.ReplaceAllString(string(data), "${1}<redacted>")
 	if c.JSON {
-		return c.PrintJSON(map[string]string{"path": p, "text": string(data)})
+		return c.PrintJSON(map[string]string{"path": p, "text": text})
 	}
-	fmt.Fprintf(c.Out, "# %s\n%s", p, data)
+	fmt.Fprintf(c.Out, "# %s\n%s", p, text)
 	return nil
 }
 
@@ -382,6 +387,6 @@ func init() {
 		Usage: "gote template [list|open <name>|rename <name> <new>|delete <name>]", Run: templateCmd})
 	cli.Register(cli.Command{Name: "config", Aliases: []string{"c"}, Summary: "show the config file", Usage: "gote config", NoConfig: true, Run: configCmd})
 	cli.Register(cli.Command{Name: "config-edit", Aliases: []string{"ce"}, Summary: "edit the config file", Usage: "gote config edit", NoConfig: true, Run: configEditCmd})
-	cli.Register(cli.Command{Name: "export", Aliases: []string{"exp"}, Summary: "export notes, templates and pins as tar.gz", Usage: "gote export [path]", Run: exportCmd})
-	cli.Register(cli.Command{Name: "import", Aliases: []string{"imp"}, Summary: "import an export archive", Usage: "gote import <path> [--force]", Run: importCmd})
+	cli.Register(cli.Command{Name: "export", Aliases: []string{"exp"}, Summary: "export notes, templates and pins as tar.gz (no config)", Usage: "gote export [path]", Run: exportCmd})
+	cli.Register(cli.Command{Name: "import", Aliases: []string{"imp"}, Summary: "import notes, templates and pins from an export", Usage: "gote import <path> [--force]", Run: importCmd})
 }
