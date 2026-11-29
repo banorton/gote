@@ -135,7 +135,7 @@ Menu commands print `id<TAB>title` lines without a terminal and are interactive 
 | `import` | `imp` | restore an export into an empty notes dir; `--force` overwrites (ask first) |
 | `config` | `c` | show the config file |
 | `config-edit` | `ce` | opens an editor (avoid) |
-| `server` | | `server status`, `server stop` |
+| `server` | | `server status`, `server stop`; `server start`, `server restart [--force]` only when asked |
 | `serve` | | run the server in the foreground (never; auto-spawned) |
 | `help` | `h` `man` | `help --json` lists every command with usage |
 | `version` | | print the version |

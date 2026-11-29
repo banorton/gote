@@ -176,6 +176,16 @@ func Connect(o ConnectOpts) (Client, error) {
 	}
 }
 
+// StartBinary spawns exe as the server and waits until it reports version (and
+// config, when non-empty). It does not touch a server that is already running.
+func StartBinary(exe, socket, logPath, version, config string) error {
+	_, err := Connect(ConnectOpts{
+		Socket: socket, Version: version, Config: config,
+		Spawn: func() error { return SpawnBinary(exe, logPath) },
+	})
+	return err
+}
+
 // SpawnServer starts `<this binary> serve` detached, with stdio on logPath.
 func SpawnServer(logPath string) func() error {
 	return func() error {
