@@ -11,7 +11,9 @@ import (
 	"github.com/banorton/gote/internal/tui/menu"
 )
 
-var allActions = []menu.Action{"open", "delete", "pin", "view", "rename", "unpin"}
+var runMenu = menu.Run
+
+var allActions = []menu.Action{"open", "delete", "pin", "view", "rename", "unpin", "yank"}
 
 type hit struct {
 	opsnotes.Ref
@@ -182,6 +184,8 @@ func perform(c *cli.Ctx, h hit, action menu.Action) error {
 		return pinID(c, h.ID, false)
 	case "view":
 		return cli.Invoke(c, "view", []string{h.ID})
+	case "yank":
+		return yankRef(c, h.Ref, false)
 	case "rename":
 		n, err := prompt(c, "New name", h.Title)
 		if err != nil || n == "" || n == h.Title {
@@ -212,7 +216,7 @@ func pick(c *cli.Ctx, hits []hit, action menu.Action) error {
 			items[i] = *h.item
 		}
 	}
-	it, act, err := menu.Run(items, action, allActions)
+	it, act, err := runMenu(items, action, allActions)
 	switch {
 	case errors.Is(err, menu.ErrCancelled):
 		return nil
@@ -267,7 +271,7 @@ func listAndPick(c *cli.Ctx, l func(*cli.Ctx, []string) ([]hit, error), args []s
 }
 
 var actionKeys = map[string]menu.Action{
-	"o": "open", "d": "delete", "p": "pin", "v": "view", "r": "rename", "u": "unpin",
+	"o": "open", "d": "delete", "p": "pin", "v": "view", "r": "rename", "u": "unpin", "y": "yank",
 }
 
 func init() {
@@ -278,7 +282,7 @@ func init() {
 		Usage: "gote get [--all]",
 		Run:   func(c *cli.Ctx, args []string) error { return listAndPick(c, listAll, args, "open") }})
 
-	combos := []string{"ro", "rd", "rp", "rv", "rr", "so", "sd", "sp", "sv", "sr", "to", "td", "tp", "tv", "tr", "po", "pd", "pv", "pu", "pr"}
+	combos := []string{"ro", "rd", "rp", "rv", "rr", "so", "sd", "sp", "sv", "sr", "to", "td", "tp", "tv", "tr", "po", "pd", "pv", "pu", "pr", "ry", "sy", "ty", "py"}
 	for _, name := range combos {
 		l, act := listers[name[:1]], actionKeys[name[1:]]
 		cli.Register(cli.Command{Name: name, Summary: fmt.Sprintf("%s menu, %s selected note", l.name, act),
