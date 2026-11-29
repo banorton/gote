@@ -90,11 +90,7 @@ var hooks = serverHooks{
 		if err != nil {
 			return err
 		}
-		_, err = client.Connect(client.ConnectOpts{
-			Socket: socket, Version: version,
-			Spawn: func() error { return client.SpawnBinary(exe, filepath.Join(state, "server.log")) },
-		})
-		return err
+		return client.StartBinary(exe, socket, filepath.Join(state, "server.log"), version, "")
 	},
 	Enabled: func(c *cli.Ctx) (bool, error) {
 		if c.NoServer {

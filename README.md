@@ -94,7 +94,7 @@ A note's id is its path relative to the notes directory. Its title is the frontm
 | `status` | | index counts |
 | `reindex` | `idx` | drop and rebuild the index |
 | `serve` | | run the server in the foreground (normally auto-spawned) |
-| `server` | | `server status`, `server stop` |
+| `server` | | `server status`, `server stop`, `server start`, `server restart [--force]` |
 | `help` | `h`, `man` | list commands or show help for one |
 | `version` | | print the version |
 | `update` | | update to the latest release: `--check` only reports, `--force` reinstalls or overrides the dev-build refusal |
@@ -169,7 +169,7 @@ New notes start with `created` (ISO 8601 with offset, quoted), `tags: []` and `a
 
 ## Server
 
-The first command spawns a background server on a Unix socket in the state directory. It watches the notes directory and keeps the index current, so later commands start fast. It restarts itself when the gote version or the config file changes, so edits to `config.yaml` apply on the next command. `gote server status` (its `--json` includes `web_clients`, the open browser tabs) and `gote server stop` manage it.
+The first command spawns a background server on a Unix socket in the state directory. It watches the notes directory and keeps the index current, so later commands start fast. It restarts itself when the gote version or the config file changes, so edits to `config.yaml` apply on the next command. `gote server status` (its `--json` includes `web_clients`, the open browser tabs) and `gote server stop` manage it. `gote server start` launches it now (a no-op if one is running); `gote server restart` replaces it with the current binary and config, refusing while an editor or note tab is open unless you pass `--force`. Both exit 2 when server mode is off (`server: false` or `--no-server`).
 
 `--no-server` runs one command in-process with no server. Set `server: false` in the config to always do that. If the server cannot start, gote prints one warning and runs in-process.
 
