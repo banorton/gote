@@ -131,6 +131,7 @@ Menu commands print `id<TAB>title` lines without a terminal and are interactive 
 | `status` | | index counts (`notes`, `links`, `unresolved`) |
 | `reindex` | `idx` | drop and rebuild the index; use after bulk edits outside gote or stale results |
 | `embed` | | compute embeddings for semantic search; `embed status`. See safety |
+| `sync` | | commit and push the notes repo now (only when asked); `sync status` shows whether sync is stopped |
 | `export` | `exp` | write notes, templates and pins to a tar.gz |
 | `import` | `imp` | restore an export into an empty notes dir; `--force` overwrites (ask first) |
 | `config` | `c` | show the config file |
@@ -204,6 +205,7 @@ A new note stub is `created`, `tags: []`, `aliases: []` (`gote new` writes it). 
 - Never `rm` a note; use `gote delete` (recover with `gote recover <name>`).
 - Never pass `embed --yes` without asking the user: the first full embed and any model change spend API budget.
 - A write that races a concurrent change fails with `conflict` and writes nothing; re-read and retry.
+- Run `gote sync` only when the user asks: it commits and pushes their notes. A `notes sync stopped` warning on stderr is for the user to resolve; tell them, never pull, merge or force-push for them.
 - Ask before `trash empty` and `import --force`.
 - Never run `gote update` (without `--check`) without asking the user: it replaces the gote binary.
 

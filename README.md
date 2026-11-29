@@ -87,6 +87,7 @@ A note's id is its path relative to the notes directory. Its title is the frontm
 | `diagram` | | Excalidraw drawings: `diagram [name]` creates and opens the editor, `diagram open <ref>`, `diagram list [-n N] [--all] [--json]`, `diagram read <ref>`, `diagram check <ref>`, `diagram render <ref> [--json]`, `diagram describe <ref> [<text>...\|-\|--clear]`, `diagram search [-n N] [--all] [-l] [-t\|-s] [<words>...]` |
 | `view` | `v` | open a rendered note in the browser; `view --terminal <note>` (`-T`) renders in the terminal |
 | `embed` | | compute embeddings for semantic search; `embed status` |
+| `sync` | | commit and push the notes repo to its upstream now; `sync status`. Needs `sync.enabled` |
 | `config` | `c` | show the config file |
 | `config-edit` | `ce` | edit the config file |
 | `export` | `exp` | write notes, templates and pins to a private (mode 0600) tar.gz (default `gote-export.tar.gz`). Includes `.quick.md` and `.trash/`; skips other hidden files and directories (`.git`, `.obsidian`) and the config file |
@@ -176,6 +177,10 @@ The first command spawns a background server on a Unix socket in the state direc
 ## Semantic search
 
 Optional. Configure an embedding provider in the `semantic:` config block: the built-in `openai` adapter works with any OpenAI-compatible endpoint (OpenAI, Gemini, Mistral, Together, or a local Ollama / LM Studio / llama.cpp server), and a `command` adapter runs any script you write (Cohere, Voyage, Bedrock, an internal service, a local model). Then run `gote embed --yes` (the first full embed needs confirmation), then `gote search -s <query>`. After that the server keeps embeddings current in the background. Supported providers, key handling, and how to write and test an adapter: [docs/embedding.md](docs/embedding.md).
+
+## Git sync
+
+Optional, off by default. If `notes_dir` is a git repository whose branch has an upstream (say a private GitHub repo), set `sync: {enabled: true}` in the config and the server commits your changes once they have been quiet for two minutes, then pushes them. It never pulls, merges or force-pushes. If a push fails (most often because the remote has commits you don't), sync stops and every `gote` command prints a warning until you fix it (`git pull`) and run `gote sync`. `gote sync status` shows the state. Details and caveats: [docs/config.md](docs/config.md#sync).
 
 ## Drawings
 

@@ -568,4 +568,5 @@ projects/gote.md :11
 - `gote yank <note>` (alias `y`, `--raw`) copies a note body to the user's clipboard. It is for humans; do not use it. Read note bodies from disk (paths come from `--json` output).
 - `gote status` shows index counts; `gote reindex` rebuilds the index (use after bulk edits outside the vault, or if results look stale).
 - `gote embed` computes embeddings for semantic search; `gote embed status` shows progress. The first full embed (and a model change) is refused without `--yes`, which spends API budget; ask before passing it. Once a vault is embedded, the server keeps it current in the background.
+- `gote sync` commits and pushes the notes repo to its git upstream (only with `sync.enabled`); `gote sync status --json` shows whether sync is stopped and why. Run `gote sync` only when the user asks. A `gote: warning: notes sync stopped: ...` line on stderr means the user must resolve it (usually `git pull`); tell them, never pull, merge or force-push for them.
 - `gote help --json` lists every command with its usage.
