@@ -328,6 +328,39 @@ func TestConnectMismatchShutsDownAndRespawns(t *testing.T) {
 	}
 }
 
+func TestConnectConfigMismatchRespawns(t *testing.T) {
+	d := newDirs(t)
+	o := d.opts("v1")
+	o.ConfigHash = "aaa"
+	old := start(t, o)
+	var fresh *running
+	_, err := client.Connect(client.ConnectOpts{
+		Socket: o.SocketPath, Version: "v1", Config: "bbb",
+		Spawn: func() error {
+			n := d.opts("v1")
+			n.ConfigHash = "bbb"
+			s := New(n)
+			ctx, cancel := context.WithCancel(context.Background())
+			fresh = &running{s, cancel, make(chan error, 1)}
+			go func() { fresh.done <- s.Run(ctx) }()
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { fresh.stop(t) })
+	select {
+	case <-old.done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("old server still running")
+	}
+	info, err := client.Probe(o.SocketPath)
+	if err != nil || info.Config != "bbb" {
+		t.Fatalf("%v %+v", err, info)
+	}
+}
+
 func TestConnectMatchingVersionDoesNotSpawn(t *testing.T) {
 	d := newDirs(t)
 	o := d.opts("v1")

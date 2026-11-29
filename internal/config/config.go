@@ -1,6 +1,8 @@
 package config
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -23,6 +25,9 @@ type Config struct {
 	// DateFormat is how created:/modified: filter values are written: iso or compact.
 	DateFormat string   `yaml:"date_format"`
 	Semantic   Semantic `yaml:"semantic"`
+
+	// Fingerprint identifies the config file bytes this value was loaded from.
+	Fingerprint string `yaml:"-" json:"-"`
 }
 
 type Semantic struct {
@@ -139,7 +144,8 @@ func Load() (*Config, error) {
 		}
 		return nil, fmt.Errorf("read config %s: %w", p, err)
 	}
-	c := Config{Server: true, DiagramDir: "diagrams", DiagramPNG: PNGCache, DateFormat: dates.ISO}
+	sum := sha256.Sum256(data)
+	c := Config{Fingerprint: hex.EncodeToString(sum[:8]), Server: true, DiagramDir: "diagrams", DiagramPNG: PNGCache, DateFormat: dates.ISO}
 	if err := yaml.UnmarshalWithOptions(data, &c, yaml.Strict()); err != nil {
 		return nil, fmt.Errorf("parse config %s: %w", p, err)
 	}

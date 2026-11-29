@@ -208,7 +208,7 @@ func (c *Ctx) connect(cfg *config.Config) (func(), error) {
 		}
 		state, _ := paths.StateDir()
 		cl, err := client.Connect(client.ConnectOpts{
-			Socket: sock, Version: Version,
+			Socket: sock, Version: Version, Config: cfg.Fingerprint,
 			Spawn: spawnServer(filepath.Join(state, "server.log")),
 		})
 		if err == nil {

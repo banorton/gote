@@ -107,3 +107,23 @@ func TestUpgradeRestartsServer(t *testing.T) {
 		t.Fatalf("server pid unchanged: %d", a.PID)
 	}
 }
+
+func TestConfigChangeRestartsServer(t *testing.T) {
+	e := newEnv(t)
+	e.write("a.md", "alpha\n")
+	e.ok("status")
+	a := e.serverStatus()
+	if !a.Running {
+		t.Fatalf("server not running: %+v", a)
+	}
+	e.ok("status")
+	if same := e.serverStatus(); same.PID != a.PID {
+		t.Fatalf("unchanged config restarted server: %d -> %d", a.PID, same.PID)
+	}
+	e.writeConfig("date_format: compact\n")
+	e.ok("status")
+	b := e.serverStatus()
+	if !b.Running || b.PID == a.PID {
+		t.Fatalf("server not restarted after config change: old %d new %+v", a.PID, b)
+	}
+}

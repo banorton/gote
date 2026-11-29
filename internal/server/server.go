@@ -29,6 +29,8 @@ var ErrAlreadyRunning = errors.New("server already running")
 
 type Options struct {
 	Version, SocketPath, LockPath, LogPath string
+	// ConfigHash fingerprints the config the server was started with.
+	ConfigHash string
 	// Open builds the op environment once the lock is held; the returned func releases it.
 	Open     func() (*ops.Env, func(), error)
 	Debounce time.Duration
@@ -234,7 +236,7 @@ func raiseFDLimit(l *log.Logger) {
 func (s *Server) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/version", func(w http.ResponseWriter, r *http.Request) {
-		info := client.ServerInfo{Version: s.o.Version, PID: os.Getpid(), Started: dates.Format(s.started)}
+		info := client.ServerInfo{Version: s.o.Version, PID: os.Getpid(), Started: dates.Format(s.started), Config: s.o.ConfigHash}
 		if f := s.webClients.Load(); f != nil {
 			info.WebClients = (*f)()
 		}
