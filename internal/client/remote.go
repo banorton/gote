@@ -200,6 +200,7 @@ func SpawnBinary(exe, logPath string) error {
 	}
 	defer log.Close()
 	cmd := exec.Command(exe, "serve")
+	cmd.Dir = "/"
 	cmd.Stdout, cmd.Stderr = log, log
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {

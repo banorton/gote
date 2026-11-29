@@ -133,6 +133,19 @@ func (c *Config) KeyFileWarning() string {
 	return fmt.Sprintf("gote: warning: %s contains api_key and is accessible by group/other (mode %o); run chmod 600", p, st.Mode().Perm())
 }
 
+// validDiagramDir requires a relative, local path with no dot segments.
+func validDiagramDir(d string) error {
+	if d == "" || filepath.IsAbs(d) || !filepath.IsLocal(d) {
+		return fmt.Errorf("must be a relative path inside notes_dir, got %q", d)
+	}
+	for _, seg := range strings.Split(filepath.ToSlash(d), "/") {
+		if strings.HasPrefix(seg, ".") {
+			return fmt.Errorf("must not contain dot segments, got %q", d)
+		}
+	}
+	return nil
+}
+
 func Path() string { return filepath.Join(paths.ConfigDir(), "config.yaml") }
 
 func Load() (*Config, error) {
@@ -158,6 +171,12 @@ func Load() (*Config, error) {
 			return nil, fmt.Errorf("config %s: expand ~ in notes_dir: %w", p, err)
 		}
 		c.NotesDir = filepath.Join(h, strings.TrimPrefix(c.NotesDir, "~"))
+	}
+	if !filepath.IsAbs(c.NotesDir) {
+		return nil, fmt.Errorf("config %s: notes_dir: must be an absolute path or start with ~, got %q", p, c.NotesDir)
+	}
+	if err := validDiagramDir(c.DiagramDir); err != nil {
+		return nil, fmt.Errorf("config %s: diagram_dir: %w", p, err)
 	}
 	switch c.DiagramPNG {
 	case PNGCache, PNGSidecar, PNGOff:

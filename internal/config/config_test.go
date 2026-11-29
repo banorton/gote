@@ -201,3 +201,26 @@ func TestDateFormatDefaultAndValidation(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+func TestRelativeNotesDirRejected(t *testing.T) {
+	setup(t, "notes_dir: notes\n")
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "notes_dir") || !strings.Contains(err.Error(), "absolute") {
+		t.Fatalf("%v", err)
+	}
+}
+
+func TestDiagramDirValidated(t *testing.T) {
+	for _, d := range []string{"/abs", "../up", "a/../b", "a/.hidden", ".hidden", "."} {
+		setup(t, "notes_dir: NOTES\ndiagram_dir: "+d+"\n")
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "diagram_dir") {
+			t.Errorf("%q: %v", d, err)
+		}
+	}
+	for _, d := range []string{"diagrams", "a/b"} {
+		setup(t, "notes_dir: NOTES\ndiagram_dir: "+d+"\n")
+		if _, err := Load(); err != nil {
+			t.Errorf("%q: %v", d, err)
+		}
+	}
+}
