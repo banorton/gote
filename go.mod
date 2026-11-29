@@ -14,7 +14,7 @@ require (
 	github.com/junegunn/fzf v0.75.0
 	github.com/yuin/goldmark v1.8.7
 	go.abhg.dev/goldmark/wikilink v0.6.0
-	golang.org/x/image v0.33.0
+	golang.org/x/image v0.41.0
 	golang.org/x/term v0.48.0
 	golang.org/x/text v0.44.0
 	modernc.org/sqlite v1.62.0
