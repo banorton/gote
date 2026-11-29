@@ -141,7 +141,8 @@ func parserFor(id string) (Parser, bool) {
 	return p, ok
 }
 
-func hidden(id string) bool {
+// Hidden reports whether any slash-separated segment of id starts with a dot.
+func Hidden(id string) bool {
 	for _, seg := range strings.Split(id, "/") {
 		if strings.HasPrefix(seg, ".") {
 			return true
@@ -496,7 +497,7 @@ func (ix *Indexer) IndexFile(id string) error {
 }
 
 func (ix *Indexer) indexFile(id string) (Stats, error) {
-	if hidden(id) {
+	if Hidden(id) {
 		return Stats{}, fmt.Errorf("index %s: path is not indexable", id)
 	}
 	if _, ok := parserFor(id); !ok {

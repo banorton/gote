@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/banorton/gote/internal/dates"
+	"github.com/banorton/gote/internal/fsutil"
 	"github.com/banorton/gote/internal/ops"
 )
 
@@ -107,22 +108,7 @@ func writeChecked(p string, data []byte, expect int64, orig []byte) error {
 	if err != nil {
 		return ops.Errorf(ops.CodeInternal, "stat %s: %v", p, err)
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(p), ".gote-tmp-*")
-	if err != nil {
-		return ops.Errorf(ops.CodeInternal, "write %s: %v", p, err)
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		return ops.Errorf(ops.CodeInternal, "write %s: %v", p, err)
-	}
-	if err := tmp.Close(); err != nil {
-		return ops.Errorf(ops.CodeInternal, "write %s: %v", p, err)
-	}
-	if err := os.Chmod(tmp.Name(), st.Mode().Perm()); err != nil {
-		return ops.Errorf(ops.CodeInternal, "write %s: %v", p, err)
-	}
-	if err := os.Rename(tmp.Name(), p); err != nil {
+	if err := fsutil.WriteFileAtomic(p, data, st.Mode().Perm()); err != nil {
 		return ops.Errorf(ops.CodeInternal, "write %s: %v", p, err)
 	}
 	return nil

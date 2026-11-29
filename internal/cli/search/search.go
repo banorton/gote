@@ -10,8 +10,6 @@ import (
 	"strconv"
 	"strings"
 
-	"golang.org/x/term"
-
 	"github.com/banorton/gote/internal/cli"
 	"github.com/banorton/gote/internal/cli/notes"
 	"github.com/banorton/gote/internal/cli/results"
@@ -19,6 +17,7 @@ import (
 	opsearch "github.com/banorton/gote/internal/ops/search"
 	"github.com/banorton/gote/internal/query"
 	"github.com/banorton/gote/internal/shellwords"
+	"github.com/banorton/gote/internal/tty"
 	"github.com/banorton/gote/internal/tui/fuzzy"
 )
 
@@ -149,7 +148,7 @@ func runQuery(c *cli.Ctx, o opts) error {
 	}
 	rows := Rows(resp.Results, o.semantic)
 	st := results.StyleFor(c.Out, results.Terms(req.Q, c.Cfg.DateFormat), o.semantic)
-	if o.list || !results.IsTTY(c.Out) || !stdinIsTTY() {
+	if o.list || !results.IsTTY(c.Out) || !tty.Stdin() {
 		results.Print(c.Out, rows, st)
 		return nil
 	}
@@ -166,17 +165,13 @@ func Rows(rs []opsearch.Result, semantic bool) []results.Row {
 	return rows
 }
 
-func stdinIsTTY() bool { return term.IsTerminal(int(os.Stdin.Fd())) }
-
-func isTTY() bool { return stdinIsTTY() && term.IsTerminal(int(os.Stdout.Fd())) }
-
 // runFuzzy on a terminal hands off to the "so" lister (home-row menu, open
 // preselected); otherwise it prints the ranked list.
 func runFuzzy(c *cli.Ctx, o opts) error {
-	if !c.JSON && !o.list && isTTY() && FilterOnly(c, strings.Join(o.words, " ")) {
+	if !c.JSON && !o.list && tty.Interactive() && FilterOnly(c, strings.Join(o.words, " ")) {
 		return RunFinder(c, FinderOpts{All: o.all, Q: strings.Join(o.words, " ")})
 	}
-	if !c.JSON && !o.list && isTTY() {
+	if !c.JSON && !o.list && tty.Interactive() {
 		var args []string
 		if o.limit > 0 {
 			args = append(args, "-n", strconv.Itoa(o.limit))
@@ -235,7 +230,7 @@ type FinderOpts struct {
 }
 
 func runFinder(c *cli.Ctx, o opts) error {
-	if !isTTY() {
+	if !tty.Interactive() {
 		return cli.Usagef("search: no query given and not a terminal\nusage: %s", usage)
 	}
 	return RunFinder(c, FinderOpts{All: o.all})

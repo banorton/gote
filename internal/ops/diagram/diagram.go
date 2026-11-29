@@ -13,6 +13,7 @@ import (
 
 	"github.com/banorton/gote/internal/dates"
 	"github.com/banorton/gote/internal/excal"
+	"github.com/banorton/gote/internal/fsutil"
 	"github.com/banorton/gote/internal/ops"
 )
 
@@ -125,35 +126,13 @@ func describeDiagram(ctx context.Context, env *ops.Env, req DescribeReq) (Descri
 	if err != nil {
 		return DescribeResp{}, ops.Errorf(ops.CodeInvalid, "%s: %v", req.ID, err)
 	}
-	if err := writeAtomic(abs, out, st.Mode().Perm()); err != nil {
+	if err := fsutil.WriteFileAtomic(abs, out, st.Mode().Perm()); err != nil {
 		return DescribeResp{}, ops.Errorf(ops.CodeInternal, "write %s: %v", req.ID, err)
 	}
 	if err := env.Index.IndexFile(req.ID); err != nil {
 		return DescribeResp{}, ops.Errorf(ops.CodeInternal, "index %s: %v", req.ID, err)
 	}
 	return DescribeResp{ID: req.ID, Description: desc}, nil
-}
-
-// writeAtomic replaces path via a hidden temp file in the same directory.
-func writeAtomic(path string, data []byte, perm os.FileMode) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".gote-write-*")
-	if err != nil {
-		return err
-	}
-	name := tmp.Name()
-	defer os.Remove(name)
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Chmod(perm); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(name, path)
 }
 
 func load(env *ops.Env, id string) (string, *excal.Doc, error) {

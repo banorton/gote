@@ -18,6 +18,7 @@ import (
 	"github.com/banorton/gote/internal/excal"
 	"github.com/banorton/gote/internal/note"
 	"github.com/banorton/gote/internal/parse"
+	"github.com/banorton/gote/internal/tty"
 	"github.com/banorton/gote/internal/tui/pager"
 )
 
@@ -82,10 +83,7 @@ func run(c *cli.Ctx, args []string) error {
 	return Launch(c, r.ID, Route(r.ID, r.Kind))
 }
 
-var isTTY = func(w io.Writer) bool {
-	f, ok := w.(*os.File)
-	return ok && term.IsTerminal(int(f.Fd()))
-}
+var isTTY = tty.IsTerminal
 
 func termWidth(w io.Writer) int {
 	if f, ok := w.(*os.File); ok {

@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -22,6 +21,8 @@ import (
 
 	"github.com/banorton/gote/internal/client"
 	"github.com/banorton/gote/internal/dates"
+	"github.com/banorton/gote/internal/httpjson"
+	"github.com/banorton/gote/internal/index"
 	"github.com/banorton/gote/internal/ops"
 )
 
@@ -240,10 +241,10 @@ func (s *Server) handler() http.Handler {
 		if f := s.webClients.Load(); f != nil {
 			info.WebClients = (*f)()
 		}
-		writeJSON(w, http.StatusOK, info)
+		httpjson.Write(w, http.StatusOK, info)
 	})
 	mux.HandleFunc("POST /v1/shutdown", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, struct{}{})
+		httpjson.Write(w, http.StatusOK, struct{}{})
 		go s.shutdown()
 	})
 	mux.HandleFunc("POST /v1/op/{name...}", s.handleOp)
@@ -286,12 +287,6 @@ func (s *Server) handleOp(w http.ResponseWriter, r *http.Request) {
 	w.Write(data)
 }
 
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(v)
-}
-
 func writeErr(w http.ResponseWriter, err error) {
 	var oe *ops.Error
 	if !errors.As(err, &oe) {
@@ -306,7 +301,7 @@ func writeErr(w http.ResponseWriter, err error) {
 	case ops.CodeConflict:
 		status = http.StatusConflict
 	}
-	writeJSON(w, status, map[string]any{"error": oe})
+	httpjson.Write(w, status, map[string]any{"error": oe})
 }
 
 func (s *Server) startWatch() (*fsnotify.Watcher, error) {
@@ -368,12 +363,7 @@ func hidden(root, path string) bool {
 	if err != nil || rel == "." {
 		return false
 	}
-	for _, seg := range strings.Split(rel, string(filepath.Separator)) {
-		if strings.HasPrefix(seg, ".") {
-			return true
-		}
-	}
-	return false
+	return index.Hidden(filepath.ToSlash(rel))
 }
 
 func addTree(w *fsnotify.Watcher, root, dir string) error {
