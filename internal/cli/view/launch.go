@@ -2,6 +2,7 @@ package view
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,8 +14,6 @@ import (
 	"strconv"
 	"syscall"
 	"time"
-
-	"encoding/json"
 
 	"github.com/banorton/gote/internal/cli"
 	"github.com/banorton/gote/internal/index"
