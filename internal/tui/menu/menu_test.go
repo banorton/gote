@@ -153,3 +153,44 @@ func TestViewRendersMultiLineDetail(t *testing.T) {
 		t.Fatalf("home-row key must still pick the entry: %+v", m.chosen)
 	}
 }
+
+var actsYank = append(append([]Action{}, acts...), "yank")
+
+func TestYankMode(t *testing.T) {
+	for _, k := range []string{"y", "Y"} {
+		m := key(newModel(items(5), "open", actsYank), k)
+		if m.action != "yank" || m.done || !strings.Contains(m.View(), "*Yank*") {
+			t.Fatalf("%s: %+v", k, m)
+		}
+		m = key(m, "s")
+		if !m.done || m.chosen.ID != "id1" || m.action != "yank" {
+			t.Fatalf("%s: selecting in yank mode: %+v", k, m)
+		}
+	}
+	m := key(newModel(items(5), "unpin", actsYank), "tab")
+	if m.action != "yank" {
+		t.Fatalf("tab cycle reaches yank: %q", m.action)
+	}
+	if m = key(m, "tab"); m.action != "open" {
+		t.Fatalf("tab wraps: %q", m.action)
+	}
+}
+
+func TestLowercaseYWithoutYankActionIgnored(t *testing.T) {
+	m := key(newModel(items(5), "open", acts), "y")
+	if m.action != "open" || m.done {
+		t.Fatalf("%+v", m)
+	}
+}
+
+func TestLowercaseYDoesNotShadowItemOrNavKeys(t *testing.T) {
+	m := key(newModel(items(25), "open", actsYank), "y")
+	m = key(m, "n")
+	if m.page != 1 {
+		t.Fatal("n pages in yank mode")
+	}
+	m = key(m, "a")
+	if m.chosen.ID != "id10" || m.action != "yank" {
+		t.Fatalf("%+v", m)
+	}
+}
