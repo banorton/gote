@@ -280,3 +280,15 @@ func TestCarryGote(t *testing.T) {
 		t.Fatalf("no-gote must pass body through byte-for-byte: %v %s", err, same)
 	}
 }
+
+func TestParseNoteSemanticFlag(t *testing.T) {
+	if !ParseNote("d.excalidraw", []byte(`{"type":"excalidraw","elements":[]}`)).Semantic {
+		t.Fatal("default must be embedded")
+	}
+	if !ParseNote("d.excalidraw", []byte(`{"type":"excalidraw","gote":{"semantic":true},"elements":[]}`)).Semantic {
+		t.Fatal("semantic true")
+	}
+	if ParseNote("d.excalidraw", []byte(`{"type":"excalidraw","gote":{"semantic":false},"elements":[]}`)).Semantic {
+		t.Fatal("semantic false must exclude")
+	}
+}
