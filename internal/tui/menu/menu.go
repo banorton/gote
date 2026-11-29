@@ -1,6 +1,6 @@
 // Package menu is the paginated home-row selection menu. Items are picked with
-// a single key; an uppercase letter (the first letter of an action's name) or
-// Tab switches the action applied to the pick.
+// a single key; an uppercase letter (the first letter of an action's name; also
+// lowercase y for yank, which no item key uses) or Tab switches the action applied to the pick.
 package menu
 
 import (
@@ -70,6 +70,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		r := km.Runes[0]
+		if r == 'y' {
+			r = 'Y'
+		}
 		switch {
 		case r == 'q':
 			return m.finish(ErrCancelled)
@@ -137,7 +140,7 @@ func (m model) View() string {
 		}
 		modes = append(modes, label)
 	}
-	fmt.Fprintf(&sb, " action: %s  (shift+letter or tab to switch)\n", strings.Join(modes, " "))
+	fmt.Fprintf(&sb, " action: %s  (shift+letter, y or tab to switch)\n", strings.Join(modes, " "))
 	return sb.String()
 }
 

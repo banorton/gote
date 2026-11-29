@@ -45,6 +45,7 @@ type doneMsg struct {
 	label    string
 	err      error
 	removeID string
+	id       string
 }
 
 type Model struct {
@@ -219,6 +220,9 @@ func (m Model) handleDone(d doneMsg) Model {
 	if d.label == "pin" {
 		m.status = "pin: done"
 	}
+	if d.label == "yank" {
+		m.status = "yanked " + d.id
+	}
 	if d.removeID != "" {
 		m.status = d.label + ": done"
 		m.notes = without(m.notes, d.removeID)
@@ -269,6 +273,10 @@ func (m Model) handleKey(k tea.KeyMsg) (Model, tea.Cmd) {
 	case "ctrl+p":
 		if it, ok := m.selected(); ok {
 			return m, m.run("pin", []string{it.ID}, false, "")
+		}
+	case "ctrl+y":
+		if it, ok := m.selected(); ok {
+			return m, m.run("yank", []string{it.ID}, false, "")
 		}
 	case "ctrl+d":
 		if it, ok := m.selected(); ok {
@@ -341,7 +349,9 @@ func (m Model) run(name string, args []string, interactive bool, removeID string
 		invoke = func(name string, _ []string) error { return fmt.Errorf("%s: not available", name) }
 	}
 	fn := func() error { return invoke(name, args) }
-	done := func(err error) tea.Msg { return doneMsg{label: name, err: err, removeID: removeID} }
+	done := func(err error) tea.Msg {
+		return doneMsg{label: name, err: err, removeID: removeID, id: strings.Join(args, " ")}
+	}
 	if interactive {
 		return m.cfg.Exec(fn, done)
 	}

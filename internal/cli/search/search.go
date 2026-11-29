@@ -277,7 +277,7 @@ func RunFinder(c *cli.Ctx, o FinderOpts) error {
 			if name == "open" && o.Open != nil {
 				return o.Open(args[0])
 			}
-			if name == "delete" || name == "pin" {
+			if name == "delete" || name == "pin" || name == "yank" {
 				return invokeQuiet(c, name, args)
 			}
 			return invoke(c, name, args)

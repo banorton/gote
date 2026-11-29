@@ -13,7 +13,7 @@ gote indexes a directory of Markdown notes and `.excalidraw` drawings (the vault
 - Put `--no-server` first when you want a one-shot in-process run (no background server). Otherwise the first call auto-spawns a server that keeps the index fresh.
 - Create notes with `gote new <name> --json` (daily note: `gote daily --json`); with `--json` they never launch the editor or record a visit, and return `{id,path,created}`. Then edit `path` directly.
 - Never run `gote update` without asking the user; it replaces the gote binary. `gote update --check --json` only reads and is safe.
-- Never run commands that open a menu or a pager unless asked: `template open`, `config edit`, `view`, `search` without `--json`, `recent`, `get`, `pinned`, `tag <t>` and the two-letter menu aliases (`ro`, `sv`, ...). Use `search --json`, `tag`, `tasks`, `info`, `links`, `backlinks`, `graph`, `orphans`, `broken`, `diagram list --json`, `diagram search --json`, `diagram read|check|describe|render` instead.
+- Never run commands that open a menu or a pager unless asked: `template open`, `config edit`, `view`, `search` without `--json`, `recent`, `get`, `pinned`, `tag <t>` and the two-letter menu aliases (`ro`, `sv`, `ry`, ...). Use `search --json`, `tag`, `tasks`, `info`, `links`, `backlinks`, `graph`, `orphans`, `broken`, `diagram list --json`, `diagram search --json`, `diagram read|check|describe|render` instead.
 - `<note>` arguments accept an id (`projects/gote.md`), a filename stem (`gote`), an alias, or a path suffix. Ambiguous names resolve to the shortest path. `-` is the last opened note.
 - Every result carries `id`: the vault-relative path. Absolute `path` is in `search` and `info` results.
 
@@ -564,6 +564,7 @@ projects/gote.md :11
 ```
 
 - `gote delete <note>`, `gote recover <name>`, `gote trash`, `gote duplicate <note> <new>`, `gote pin|unpin <note>`.
+- `gote yank <note>` (alias `y`, `--raw`) copies a note body to the user's clipboard. It is for humans; do not use it. Read note bodies from disk (paths come from `--json` output).
 - `gote status` shows index counts; `gote reindex` rebuilds the index (use after bulk edits outside the vault, or if results look stale).
 - `gote embed` computes embeddings for semantic search; `gote embed status` shows progress. The first full embed (and a model change) is refused without `--yes`, which spends API budget; ask before passing it. Once a vault is embedded, the server keeps it current in the background.
 - `gote help --json` lists every command with its usage.

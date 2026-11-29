@@ -346,3 +346,37 @@ func TestPinKeepsFinderOpen(t *testing.T) {
 		t.Fatal("ctrl-p must not close the finder")
 	}
 }
+
+func TestYankKeyCopiesAndKeepsFinderOpen(t *testing.T) {
+	h := newHarness(t, nil)
+	h.send(key(tea.KeyCtrlY))
+	if !reflect.DeepEqual(h.calls, []call{{"yank", []string{"alpha.md"}}}) {
+		t.Fatalf("%+v", h.calls)
+	}
+	if h.m.quit {
+		t.Fatal("ctrl-y must not close the finder")
+	}
+	if h.m.Status() != "yanked alpha.md" {
+		t.Fatalf("status %q", h.m.Status())
+	}
+}
+
+func TestYankKeyInContentModeYanksWholeNote(t *testing.T) {
+	h := newHarness(t, nil)
+	h.send(key(tea.KeyCtrlT))
+	h.send(key(tea.KeyDown))
+	h.send(key(tea.KeyCtrlY))
+	if !reflect.DeepEqual(h.calls, []call{{"yank", []string{"beta.md"}}}) {
+		t.Fatalf("%+v", h.calls)
+	}
+}
+
+func TestYankFailureShownInStatus(t *testing.T) {
+	h := newHarness(t, func(c *Config) {
+		c.Invoke = func(string, []string) error { return errors.New("no clipboard tool found") }
+	})
+	h.send(key(tea.KeyCtrlY))
+	if h.m.Status() != "no clipboard tool found" || h.m.quit {
+		t.Fatalf("%q %v", h.m.Status(), h.m.quit)
+	}
+}
