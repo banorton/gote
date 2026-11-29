@@ -198,6 +198,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width, m.height = msg.Width, msg.Height
 		m.move(0)
 	case doneMsg:
+		if msg.label == "open" && msg.err == nil {
+			m.quit = true
+			return m, tea.Quit
+		}
 		m = m.handleDone(msg)
 	case tea.KeyMsg:
 		m, cmd = m.handleKey(msg)
