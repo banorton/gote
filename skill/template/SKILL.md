@@ -46,7 +46,7 @@ Filename and title conventions. Example:
 <!-- CUSTOMIZE: daily
 How the daily note works. Example:
   Daily note is daily/<yymmdd>_daily.md (the default gote path; `gote daily --json` creates it
-  in an editor, so create or edit the file directly). Sections: Plan, Log, Tasks.
+  without an editor and returns `{id,path,created}`; edit the file at `path`). Sections: Plan, Log, Tasks.
   When asked "what did I do yesterday", read yesterday's daily note and the open tasks in it.
   Carry unfinished `- [ ]` items forward by copying, never by deleting the original.
 -->
@@ -95,7 +95,7 @@ Single-binary CLI over a directory of Markdown notes and `.excalidraw` drawings 
 ### Calling gote
 
 - Always pass `--json` and parse it. Exit codes: 0 ok, 1 error, 2 usage. With `--json`, errors are `{"error":{"code","msg"}}` on stderr; `code` is `not_found`, `invalid`, `conflict` or `internal`.
-- Every result carries `id`, the vault-relative path (`projects/gote.md`). Absolute `path` appears in `search`, `info`, `new`, `open`, `daily`.
+- Every result carries `id`, the vault-relative path (`projects/gote.md`). Absolute `path` appears in `search`, `info`, `new`, `open`, `daily`, `quick`, `rename`, `diagram list`, `diagram read` and `diagram render`.
 - Never run commands that open a menu, a pager or a browser (`template open`, `config-edit`, `view`, menu and two-letter menu aliases, `diagram` without `read`/`check`/`render`/`describe`/`list --json`/`search --json`). `new`, `open`, `quick` and `daily` are safe with `--json` (or when stdout is not a terminal): they create the note if needed but do not launch the editor or record a visit.
 - Create notes with `gote new <name> --json` (daily note: `gote daily --json`), not by writing files by hand: gote applies the stub, template and prefix. Then edit the returned `path` with normal file tools.
 - Resolving `<note>`: an id (`projects/gote.md`), a filename stem (`gote`), an alias, or a path suffix, case-insensitive. Ambiguous names resolve to the shortest path. `-` is the last opened note. An unknown ref is `not_found`.
@@ -122,11 +122,11 @@ Menu commands print `id<TAB>title` lines without a terminal and are interactive 
 | `recover` | | restore from trash: `recover <name>` |
 | `trash` | | list trash; `trash empty` is permanent (ask first) |
 | `duplicate` | `dup` `cp` | `duplicate <note> <new>` |
-| `yank` | `y` | copy a note body to the user's clipboard (`--raw`: whole file; drawings: path). For humans; agents do not use it: read with `notes.read` / `--json` |
+| `yank` | `y` | copy a note body to the user's clipboard (`--raw`: whole file; drawings: path). For humans; agents do not use it: read the file at `path` from `--json` output |
 | `pin` | | pin a note |
 | `unpin` | `u` `up` | unpin a note |
 | `pinned` | `p` | menu of pins; with a note name, pins it |
-| `diagram` | | `diagram list [-n N] [--json]` drawings newest first (menu on a terminal: use `--json`), `diagram read <ref>` summary, `diagram check <ref>` validate, `diagram render <ref> [--json]` PNG path of the drawing, `diagram describe <ref> [<text>\|-\|--clear]` print/set/clear the description, `diagram search [-n N] [-t\|-s] <words>` drawings only: fuzzy, `-t` full-text, `-s` semantic (use `--json`); bare/`open` start the browser editor (user only) |
+| `diagram` | | `diagram list [-n N] [--all] [--json]` drawings newest first (menu on a terminal: use `--json`), `diagram read <ref>` summary, `diagram check <ref>` validate, `diagram render <ref> [--json]` PNG path of the drawing, `diagram describe <ref> [<text>\|-\|--clear]` print/set/clear the description, `diagram search [-n N] [--all] [-l] [-t\|-s] <words>` drawings only: fuzzy, `-t` full-text, `-s` semantic (use `--json`); bare/`open` start the browser editor (user only) |
 | `template` | `tmpl` | `template list`; `open`, `rename`, `delete` act on `~/.config/gote/templates/` |
 | `status` | | index counts (`notes`, `links`, `unresolved`) |
 | `reindex` | `idx` | drop and rebuild the index; use after bulk edits outside gote or stale results |

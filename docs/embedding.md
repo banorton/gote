@@ -62,9 +62,18 @@ an internal service) need a command adapter.
   split at 2,000.
 - Each chunk is embedded with a small header (title, heading path, tags,
   aliases) so a chunk about "Setup" still knows which note it belongs to.
-- Drawings contribute one chunk made of their text elements.
+- Drawings contribute one chunk made of their text elements and description.
+  Drawings have no tags, so `exclude_tags` never applies to them; set
+  `"gote": {"semantic": false}` at the top level of the drawing file to
+  exclude one.
 - `semantic: false` in a note's frontmatter, or a tag in `exclude_tags`,
   excludes it.
+- Archived notes are embedded like any other and can appear in `search -s`
+  with `--all`. To keep them out of embeddings, add `archive` to
+  `exclude_tags`.
+- Config changes (`exclude_tags`, model, provider) take effect on your next
+  command: gote restarts the background server when the config file changes,
+  and the new server syncs embeddings to match.
 - Vectors are keyed by model and chunk hash. Editing one section re-embeds one
   chunk. Changing a note's tags or title re-embeds all of its chunks.
   Deleting a note prunes its vectors.
@@ -74,8 +83,8 @@ an internal service) need a command adapter.
 Set exactly one.
 
 1. `api_key` stores the key in the config file. gote prints a warning from
-   `gote embed` and `gote search -s` if that file is readable by group or
-   other. Run `chmod 600` on it.
+   `gote embed`, `gote search -s` and `gote diagram search -s` if that file has
+   any group or other permission bit set. Run `chmod 600` on it.
 2. `api_key_env` names an environment variable. The background server inherits
    its environment from the shell that spawned it, so a variable exported later
    or only in another terminal will not be visible to it.
@@ -84,7 +93,7 @@ Set exactly one.
    it does not depend on the spawning shell, for example
    `security find-generic-password -s gote -w` on macOS or `pass show openai`.
 
-Keys are never logged. Keys of 8 or more characters are redacted from error messages; shorter values (placeholders for local servers) are left as is.
+Keys are never logged. `gote config` and `gote config --json` print an inline `api_key` as `<redacted>`, and `gote export` never includes the config file. Keys of 8 or more characters are redacted from error messages; shorter values (placeholders for local servers) are left as is.
 
 ## Commands
 

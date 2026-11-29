@@ -12,7 +12,7 @@ A fast note manager for a directory of Markdown files. One static binary, a SQLi
 go install github.com/banorton/gote/cmd/gote@latest
 ```
 
-Or build from a checkout with `make build`.
+Or build from a checkout with `make build`. Builds from `go install` report version `dev` (no release tag is stamped in), so `gote update` refuses them without `--force`; `make build` and release binaries report the tag.
 
 Release binaries (`gote-<os>-<arch>` plus `SHA256SUMS`) are on the GitHub releases page. To update a release build in place:
 
@@ -63,7 +63,7 @@ A note's id is its path relative to the notes directory. Its title is the frontm
 | `daily` | `today` | open today's daily note (`daily/<yymmdd>_daily.md`), creating it if missing: frontmatter only (`created`, `tags: [daily]`, `aliases`), empty body, or your `daily` template. `daily -N` (N >= 1) opens the existing note from N days ago; if there is none it prints `no daily note for YYYY-MM-DD` and exits 1 (past days are never created). With `--json` or piped stdout it skips the editor and prints `{id,path,created}` |
 | `archive` | | `archive <note>...` adds the `archive` tag (`--json` lists the changed ids) |
 | `unarchive` | | `unarchive <note>...` removes it |
-| `recent` | `r` | menu of recently touched notes: opened through gote or modified by anyone (agents, other editors); `--all` includes archived |
+| `recent` | `r` | menu of recently touched notes (`-n N` limits the count): opened through gote or modified by anyone (agents, other editors); `--all` includes archived |
 | `get` | `g` | menu of all notes (`--all` includes archived) |
 | `pinned` | `p` | menu of pinned notes (`--all` includes archived); with a note name, pins it |
 | `yank` | `y` | copy a note's body (no frontmatter) to the clipboard; `--raw` copies the whole file; a drawing copies its path; `--json` returns `{id,bytes}`. For humans: agents read with `--json` instead |
@@ -89,8 +89,8 @@ A note's id is its path relative to the notes directory. Its title is the frontm
 | `embed` | | compute embeddings for semantic search; `embed status` |
 | `config` | `c` | show the config file |
 | `config-edit` | `ce` | edit the config file |
-| `export` | `exp` | write notes, templates and pins to a tar.gz (default `gote-export.tar.gz`) |
-| `import` | `imp` | restore an export into an empty notes directory (`--force` to overwrite) |
+| `export` | `exp` | write notes, templates and pins to a private (mode 0600) tar.gz (default `gote-export.tar.gz`). Includes `.quick.md` and `.trash/`; skips other hidden files and directories (`.git`, `.obsidian`) and the config file |
+| `import` | `imp` | restore notes, templates and pins from an export into an empty notes directory (`.DS_Store` is ignored); config is never restored. Existing templates are not overwritten and `--force` is needed to overwrite notes or templates. Refuses hidden paths, writing through symlinks and archives over 2 GB |
 | `status` | | index counts |
 | `reindex` | `idx` | drop and rebuild the index |
 | `serve` | | run the server in the foreground (normally auto-spawned) |
@@ -169,7 +169,7 @@ New notes start with `created` (ISO 8601 with offset, quoted), `tags: []` and `a
 
 ## Server
 
-The first command spawns a background server on a Unix socket in the state directory. It watches the notes directory and keeps the index current, so later commands start fast. It restarts itself when the gote version changes. `gote server status` (its `--json` includes `web_clients`, the open browser tabs) and `gote server stop` manage it.
+The first command spawns a background server on a Unix socket in the state directory. It watches the notes directory and keeps the index current, so later commands start fast. It restarts itself when the gote version or the config file changes, so edits to `config.yaml` apply on the next command. `gote server status` (its `--json` includes `web_clients`, the open browser tabs) and `gote server stop` manage it.
 
 `--no-server` runs one command in-process with no server. Set `server: false` in the config to always do that. If the server cannot start, gote prints one warning and runs in-process.
 

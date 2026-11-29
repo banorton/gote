@@ -387,6 +387,6 @@ func init() {
 		Usage: "gote template [list|open <name>|rename <name> <new>|delete <name>]", Run: templateCmd})
 	cli.Register(cli.Command{Name: "config", Aliases: []string{"c"}, Summary: "show the config file", Usage: "gote config", NoConfig: true, Run: configCmd})
 	cli.Register(cli.Command{Name: "config-edit", Aliases: []string{"ce"}, Summary: "edit the config file", Usage: "gote config edit", NoConfig: true, Run: configEditCmd})
-	cli.Register(cli.Command{Name: "export", Aliases: []string{"exp"}, Summary: "export notes, templates and pins as tar.gz", Usage: "gote export [path]", Run: exportCmd})
-	cli.Register(cli.Command{Name: "import", Aliases: []string{"imp"}, Summary: "import an export archive", Usage: "gote import <path> [--force]", Run: importCmd})
+	cli.Register(cli.Command{Name: "export", Aliases: []string{"exp"}, Summary: "export notes, templates and pins as tar.gz (no config)", Usage: "gote export [path]", Run: exportCmd})
+	cli.Register(cli.Command{Name: "import", Aliases: []string{"imp"}, Summary: "import notes, templates and pins from an export", Usage: "gote import <path> [--force]", Run: importCmd})
 }

@@ -18,6 +18,11 @@ Follow `docs/releasing.md`. Update it when a release teaches you something.
 | `internal/ops/<area>` | operations; each registers with `ops.Register`/`ops.Handle`; JSON in, JSON out |
 | `internal/server`, `internal/client` | Unix-socket HTTP server and the local/remote clients |
 | `internal/index`, `internal/store`, `internal/parse` | scanning, SQLite schema, Markdown/frontmatter parsing |
+| `internal/semantic`, `internal/embed` | embedding sync and search; provider adapters (`openai`, `command`) |
+| `internal/config`, `internal/paths`, `internal/dates`, `internal/query` | config file, XDG paths, date formats and filters, search query parsing |
+| `internal/tui`, `internal/clipboard`, `internal/tty`, `internal/shellwords` | terminal UI (finder, menu, pager), clipboard, terminal detection, editor command splitting |
+| `internal/fsutil`, `internal/httpjson` | atomic file writes, JSON HTTP responses |
+| `docs/` | `config.md`, `embedding.md`, `releasing.md`; `config.md` is test-checked against `internal/config` and the README |
 | `internal/excal` | Excalidraw parsing, checks, PNG renderer |
 | `internal/web`, `web/` | local web view and editor; `web/dist` is committed |
 | `e2e/` | real-binary tests; `web/e2e/` Playwright tests |

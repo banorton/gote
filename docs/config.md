@@ -1,6 +1,6 @@
 # Configuration
 
-File: `$XDG_CONFIG_HOME/gote/config.yaml` (default `~/.config/gote/config.yaml`). Unknown keys are an error. `gote config` prints the file and `gote config-edit` opens it.
+File: `$XDG_CONFIG_HOME/gote/config.yaml` (default `~/.config/gote/config.yaml`). Unknown keys are an error. `gote config` prints the file with `semantic.api_key` shown as `<redacted>` (so output is safe to paste) and `gote config-edit` opens it. Config changes apply automatically: the next command notices the file changed and restarts the background server on the new config.
 
 ```yaml
 notes_dir: ~/notes
@@ -15,10 +15,10 @@ date_format: iso
 
 | Key | Default | Meaning |
 |---|---|---|
-| `notes_dir` | required | Directory holding the notes. `~` is expanded. Must exist. |
-| `editor` | `$EDITOR`, then `vi` | Command used to open notes. Arguments are allowed (`code -w`). |
+| `notes_dir` | required | Directory holding the notes. Must be an absolute path or start with `~` (expanded); a relative path is an error. Must exist. |
+| `editor` | `$EDITOR`, then `vi` | Command used to open notes. Arguments and quoting are allowed (`code -w`, `"/opt/my editor/vim" -u NONE`). Content-search results open at the matching line (`+<line>`) only for `vi`, `vim`, `nvim` and `nano`; other editors open the file. |
 | `server` | `true` | `false` runs every command in-process, as if `--no-server` were always set. |
-| `diagram_dir` | `diagrams` | Directory, inside `notes_dir`, where new drawings are created. |
+| `diagram_dir` | `diagrams` | Directory, inside `notes_dir`, where new drawings are created. Must be relative with no `..` or dot-prefixed segments. |
 | `diagram_png` | `cache` | Where drawing PNGs (`gote diagram render`) live: `cache` stores them under `$XDG_STATE_HOME/gote/renders/`, `sidecar` writes `<drawing>.png` next to each drawing (and drops the cache), `off` renders only when asked. Cache and sidecar PNGs are re-rendered by the server after each change; unused cache files are pruned. |
 | `date_format` | `iso` | How `created:` and `modified:` search filters are written: `iso` (`2026`, `2026-03`, `2026-03-14`, `2026-03-14T10:30`) or `compact` (`yymmddhhmmss` prefixes of even length 2-12: `26`, `2603`, `260314`). Only the one configured form is accepted; anything else is an `invalid` error that names the token and the format. Dates gote prints and writes are always ISO 8601, and filename timestamps stay compact. |
 | `semantic` | absent (disabled) | Semantic search block, below. |
@@ -40,9 +40,9 @@ semantic:
 |---|---|---|
 | `semantic.provider` | | `openai` (any OpenAI-compatible `/embeddings` endpoint) or `command`. |
 | `semantic.base_url` | `https://api.openai.com/v1` | Endpoint root for `openai`. |
-| `semantic.model` | | Embedding model name. Changing it re-embeds everything; `gote embed` asks for `--yes` first. |
+| `semantic.model` | `text-embedding-3-small` for `openai`; required for `command` | Embedding model name. Changing it re-embeds everything; `gote embed` asks for `--yes` first. |
 | `semantic.dimensions` | `0` | When above 0, sent to the provider as `dimensions`. |
-| `semantic.api_key` | | Literal key (`openai` only). Prefer the two options below; gote warns if the config file is group or world readable. |
+| `semantic.api_key` | | Literal key (`openai` only). Prefer the two options below; gote warns if the config file has any group or other permission bit set (run `chmod 600`). |
 | `semantic.api_key_env` | | Name of an environment variable holding the key. The server inherits the environment of the shell that spawned it. |
 | `semantic.api_key_cmd` | | Shell command that prints the key; 10 second timeout. |
 | `semantic.embed_cmd` | | Shell command for `provider: command`. Reads `{"model","texts"}` on stdin, writes `{"embeddings"}` to stdout. |
@@ -58,6 +58,6 @@ For `openai`, set exactly one of `api_key`, `api_key_env`, `api_key_cmd`.
 |---|---|
 | Config | `$XDG_CONFIG_HOME/gote/config.yaml` |
 | Templates | `$XDG_CONFIG_HOME/gote/templates/<name>.md` |
-| Index, socket, server log | `$XDG_STATE_HOME/gote/` (default `~/.local/state/gote/`): `gote.db`, `gote.sock`, `server.log` |
+| State (mode 0700, owned by you; gote refuses a symlink or foreign-owned directory) | `$XDG_STATE_HOME/gote/` (default `~/.local/state/gote/`): `gote.db` (0600), `gote.sock`, `server.log`, `server.lock`, `web.json` (0600: web port and token), `renders/` (drawing PNG cache) |
 | Trash | `<notes_dir>/.trash/` |
 | Quick note | `<notes_dir>/.quick.md` |

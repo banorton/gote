@@ -15,7 +15,7 @@ gote indexes a directory of Markdown notes and `.excalidraw` drawings (the vault
 - Never run `gote update` without asking the user; it replaces the gote binary. `gote update --check --json` only reads and is safe.
 - Never run commands that open a menu or a pager unless asked: `template open`, `config edit`, `view`, `search` without `--json`, `recent`, `get`, `pinned`, `tag <t>` and the two-letter menu aliases (`ro`, `sv`, `ry`, ...). Use `search --json`, `tag`, `tasks`, `info`, `links`, `backlinks`, `graph`, `orphans`, `broken`, `diagram list --json`, `diagram search --json`, `diagram read|check|describe|render` instead.
 - `<note>` arguments accept an id (`projects/gote.md`), a filename stem (`gote`), an alias, or a path suffix. Ambiguous names resolve to the shortest path. `-` is the last opened note.
-- Every result carries `id`: the vault-relative path. Absolute `path` is in `search` and `info` results.
+- Every result carries `id`: the vault-relative path. Absolute `path` is in `search`, `info`, `new`, `open`, `daily`, `quick`, `rename`, `diagram list`, `diagram read` and `diagram render` results.
 
 ## Editing safely
 
