@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/goccy/go-yaml"
 
@@ -25,6 +27,7 @@ type Config struct {
 	// DateFormat is how created:/modified: filter values are written: iso or compact.
 	DateFormat string   `yaml:"date_format"`
 	Semantic   Semantic `yaml:"semantic"`
+	Sync       Sync     `yaml:"sync"`
 
 	// Fingerprint identifies the config file bytes this value was loaded from.
 	Fingerprint string `yaml:"-" json:"-"`
@@ -42,6 +45,35 @@ type Semantic struct {
 	BatchSize    int      `yaml:"batch_size"`
 	ExcludeTags  []string `yaml:"exclude_tags"`
 	PricePerMTok float64  `yaml:"price_per_mtok"`
+}
+
+// Sync is the opt-in git commit-and-push of notes_dir by the server.
+type Sync struct {
+	Enabled     bool          `yaml:"enabled"`
+	CommitAfter time.Duration `yaml:"commit_after"`
+	Message     string        `yaml:"message"`
+}
+
+func (s *Sync) validate() error {
+	if !s.Enabled {
+		if s.CommitAfter != 0 || s.Message != "" {
+			return fmt.Errorf("sync.enabled: commit_after and message need enabled: true")
+		}
+		return nil
+	}
+	if _, err := exec.LookPath("git"); err != nil {
+		return fmt.Errorf("sync.enabled: git not found on PATH")
+	}
+	if s.CommitAfter == 0 {
+		s.CommitAfter = 2 * time.Minute
+	}
+	if s.CommitAfter < time.Second {
+		return fmt.Errorf("sync.commit_after: must be at least 1s, got %s", s.CommitAfter)
+	}
+	if s.Message == "" {
+		s.Message = "gote: sync {host} {time}"
+	}
+	return nil
 }
 
 // Values of the diagram_png key.
@@ -187,6 +219,9 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("config %s: date_format: must be iso or compact, got %q", p, c.DateFormat)
 	}
 	if err := c.Semantic.validate(); err != nil {
+		return nil, fmt.Errorf("config %s: %w", p, err)
+	}
+	if err := c.Sync.validate(); err != nil {
 		return nil, fmt.Errorf("config %s: %w", p, err)
 	}
 	st, err := os.Stat(c.NotesDir)
