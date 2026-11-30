@@ -134,13 +134,13 @@ func (m model) View() string {
 	var modes []string
 	for _, a := range m.actions {
 		name := string(a)
-		label := strings.ToUpper(name[:1]) + name[1:]
+		label := "[" + strings.ToUpper(name[:1]) + "]" + name[1:]
 		if a == m.action {
 			label = "*" + label + "*"
 		}
 		modes = append(modes, label)
 	}
-	fmt.Fprintf(&sb, " action: %s  (shift+letter, y or tab to switch)\n", strings.Join(modes, " "))
+	fmt.Fprintf(&sb, " mode: %s\n", strings.Join(modes, " "))
 	return sb.String()
 }
 
