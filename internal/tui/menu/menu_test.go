@@ -93,7 +93,7 @@ func TestSelectBeyondPageIsIgnored(t *testing.T) {
 func TestActionSwitching(t *testing.T) {
 	m := newModel(items(5), "open", acts)
 	m = key(m, "D")
-	if m.action != "delete" || !strings.Contains(m.View(), "*Delete*") {
+	if m.action != "delete" || !strings.Contains(m.View(), "mode: [O]pen *[D]elete*") {
 		t.Fatalf("%q", m.action)
 	}
 	m = key(m, "a")
@@ -159,7 +159,7 @@ var actsYank = append(append([]Action{}, acts...), "yank")
 func TestYankMode(t *testing.T) {
 	for _, k := range []string{"y", "Y"} {
 		m := key(newModel(items(5), "open", actsYank), k)
-		if m.action != "yank" || m.done || !strings.Contains(m.View(), "*Yank*") {
+		if m.action != "yank" || m.done || !strings.Contains(m.View(), "*[Y]ank*") {
 			t.Fatalf("%s: %+v", k, m)
 		}
 		m = key(m, "s")
@@ -192,5 +192,12 @@ func TestLowercaseYDoesNotShadowItemOrNavKeys(t *testing.T) {
 	m = key(m, "a")
 	if m.chosen.ID != "id10" || m.action != "yank" {
 		t.Fatalf("%+v", m)
+	}
+}
+
+func TestModeLineHasNoSwitchHint(t *testing.T) {
+	v := newModel(items(1), "open", acts).View()
+	if strings.Contains(v, "action:") || strings.Contains(v, "to switch") {
+		t.Fatalf("old mode line: %q", v)
 	}
 }
