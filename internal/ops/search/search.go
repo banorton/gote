@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/banorton/gote/internal/crypt"
 	"github.com/banorton/gote/internal/fuzzy"
 	"github.com/banorton/gote/internal/note"
 	"github.com/banorton/gote/internal/ops"
@@ -239,7 +240,7 @@ func splitLines(text string) []string {
 
 func firstMatchLine(path string, terms []string) int {
 	data, err := os.ReadFile(path)
-	if err != nil {
+	if err != nil || crypt.IsSealed(data) {
 		return 0
 	}
 	lines := splitLines(string(data))
@@ -388,6 +389,9 @@ func runLines(ctx context.Context, env *ops.Env, req LinesReq) (LinesResp, error
 			}
 			return LinesResp{}, ops.Errorf(ops.CodeInternal, "read %s: %v", id, err)
 		}
+		if crypt.IsSealed(data) {
+			continue
+		}
 		lines := splitLines(string(data))
 		for i := bodyStart(lines); i < len(lines); i++ {
 			if t := strings.TrimSpace(lines[i]); t != "" {
@@ -422,6 +426,9 @@ func runPreview(ctx context.Context, env *ops.Env, req PreviewReq) (PreviewResp,
 		return PreviewResp{}, ops.Errorf(ops.CodeNotFound, "read %s: %v", id, err)
 	}
 	lines := splitLines(string(data))
+	if crypt.IsSealed(data) {
+		lines = append(lines[:bodyStart(lines):bodyStart(lines)], "[encrypted]")
+	}
 	start := 1
 	if req.Line > 0 {
 		start = req.Line - previewSize/2

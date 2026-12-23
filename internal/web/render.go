@@ -253,6 +253,9 @@ func (s *Server) handleNote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	n := parse.Note(id, src)
+	if n.Sealed {
+		n.Body = "*This note is encrypted. Read it in a terminal with* `gote view`."
+	}
 	body, drawings, err := s.markdown(r.Context(), id, []byte(n.Body))
 	if err != nil {
 		failErr(w, err)

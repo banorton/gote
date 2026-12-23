@@ -32,7 +32,7 @@ func TestPragmas(t *testing.T) {
 func TestSchemaAndCascade(t *testing.T) {
 	s, _ := open(t)
 	for _, q := range []string{
-		"INSERT INTO notes VALUES('a.md','note','A','a',NULL,1,1,'h','{}',1,NULL)",
+		"INSERT INTO notes VALUES(NULL,'a.md','note','A','a',NULL,1,1,'h','{}',1,NULL)",
 		"INSERT INTO tags VALUES('a.md','x')",
 		"INSERT INTO links(src, dst_raw, dst_id, fragment, alias, kind, line) VALUES('a.md','b',NULL,'',  '','wiki',1)",
 		"INSERT INTO notes_fts VALUES('a.md','A','','x','body text')",
@@ -51,7 +51,7 @@ func TestSchemaAndCascade(t *testing.T) {
 
 func TestCacheVersionChangeKeepsState(t *testing.T) {
 	s, p := open(t)
-	s.DB.Exec("INSERT INTO notes VALUES('a.md','note','A','a',NULL,1,1,'h','{}',1,NULL)")
+	s.DB.Exec("INSERT INTO notes VALUES(NULL,'a.md','note','A','a',NULL,1,1,'h','{}',1,NULL)")
 	s.DB.Exec("INSERT INTO pins VALUES('a.md', 1)")
 	s.DB.Exec("UPDATE meta SET value='0' WHERE key='cache_version'")
 	s.Close()
@@ -70,7 +70,7 @@ func TestCacheVersionChangeKeepsState(t *testing.T) {
 
 func TestResetCache(t *testing.T) {
 	s, _ := open(t)
-	s.DB.Exec("INSERT INTO notes VALUES('a.md','note','A','a',NULL,1,1,'h','{}',1,NULL)")
+	s.DB.Exec("INSERT INTO notes VALUES(NULL,'a.md','note','A','a',NULL,1,1,'h','{}',1,NULL)")
 	s.DB.Exec("INSERT INTO visits VALUES('a.md', 1)")
 	if err := s.ResetCache(); err != nil {
 		t.Fatal(err)
@@ -86,7 +86,7 @@ func TestResetCache(t *testing.T) {
 func TestChunksCacheAndEmbeddingsState(t *testing.T) {
 	s, p := open(t)
 	for _, q := range []string{
-		"INSERT INTO notes VALUES('a.md','note','A','a',NULL,1,1,'h','{}',1,NULL)",
+		"INSERT INTO notes VALUES(NULL,'a.md','note','A','a',NULL,1,1,'h','{}',1,NULL)",
 		"INSERT INTO chunks(note_id, ord, heading_path, start_line, text, hash) VALUES('a.md',0,'',1,'t','h1')",
 		"INSERT INTO embeddings VALUES('m','h1',2,x'0000803f00000000')",
 	} {
@@ -102,7 +102,7 @@ func TestChunksCacheAndEmbeddingsState(t *testing.T) {
 	if n != 0 {
 		t.Fatal("chunks not cascaded")
 	}
-	s.DB.Exec("INSERT INTO notes VALUES('a.md','note','A','a',NULL,1,1,'h','{}',1,NULL)")
+	s.DB.Exec("INSERT INTO notes VALUES(NULL,'a.md','note','A','a',NULL,1,1,'h','{}',1,NULL)")
 	s.DB.Exec("INSERT INTO chunks(note_id, ord, heading_path, start_line, text, hash) VALUES('a.md',0,'',1,'t','h1')")
 	if err := s.ResetCache(); err != nil {
 		t.Fatal(err)
