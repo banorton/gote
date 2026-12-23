@@ -57,10 +57,10 @@ A note's id is its path relative to the notes directory. Its title is the frontm
 | Command | Aliases | What it does |
 |---|---|---|
 | `open` | | open a note, creating it if missing (`gote <name>`); with `--json` or piped stdout it skips the editor and prints `{id,path,created}` or the path. Flags: `-t <template>`, `-d` (date prefix), `-dt` (datetime prefix), `-nt` (no prefix) |
-| `new` | | create a note and open it; fails if it exists. `-e` encrypts it from the start. With `--json` or piped stdout it skips the editor |
+| `new` | | create a note and open it; fails if it exists. A name without a folder goes to the `note_dir` config folder, by default the top of the notes directory. `-e` encrypts it from the start. With `--json` or piped stdout it skips the editor |
 | `quick` | `q` | open the quick note (`.quick.md`); `quick save <name>` turns it into a note |
 | `quick-save` | `qs` | save the quick note as a note |
-| `daily` | `today` | open today's daily note (`daily/<yymmdd>_daily.md`), creating it if missing: frontmatter only (`created`, `tags: [daily]`, `aliases`), empty body, or your `daily` template. `daily -N` (N >= 1) opens the existing note from N days ago; if there is none it prints `no daily note for YYYY-MM-DD` and exits 1 (past days are never created). With `--json` or piped stdout it skips the editor and prints `{id,path,created}` |
+| `daily` | `today` | open today's daily note (`daily/<yymmdd>_daily.md`, or the `daily_note` config path), creating it if missing: frontmatter only (`created`, `tags: [daily]`, `aliases`), empty body, or your `daily` template. `daily -N` (N >= 1) opens the existing note from N days ago; if there is none it prints `no daily note for YYYY-MM-DD` and exits 1 (past days are never created). With `--json` or piped stdout it skips the editor and prints `{id,path,created}` |
 | `archive` | | `archive <note>...` adds the `archive` tag (`--json` lists the changed ids) |
 | `unarchive` | | `unarchive <note>...` removes it |
 | `recent` | `r` | menu of recently touched notes (`-n N` limits the count): opened through gote or modified by anyone (agents, other editors); `--all` includes archived |

@@ -213,7 +213,7 @@ func init() {
 		if err != nil {
 			return CreateResp{}, err
 		}
-		id, err := newID(name, "", ".md")
+		id, err := newID(name, env.Cfg.NoteDir, ".md")
 		if err != nil {
 			return CreateResp{}, err
 		}

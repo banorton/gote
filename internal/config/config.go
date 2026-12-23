@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -19,9 +20,14 @@ import (
 )
 
 type Config struct {
-	NotesDir   string `yaml:"notes_dir"`
-	Editor     string `yaml:"editor"`
-	Server     bool   `yaml:"server"`
+	NotesDir string `yaml:"notes_dir"`
+	Editor   string `yaml:"editor"`
+	Server   bool   `yaml:"server"`
+	// NoteDir is where a new note named without a folder goes; empty is the top
+	// of NotesDir.
+	NoteDir string `yaml:"note_dir"`
+	// DailyNote is the daily note's path without .md; {date} becomes yymmdd.
+	DailyNote  string `yaml:"daily_note"`
 	DiagramDir string `yaml:"diagram_dir"`
 	DiagramPNG string `yaml:"diagram_png"`
 	// DateFormat is how created:/modified: filter values are written: iso or compact.
@@ -165,8 +171,21 @@ func (c *Config) KeyFileWarning() string {
 	return fmt.Sprintf("gote: warning: %s contains api_key and has group or other permission bits (mode %o); run chmod 600", p, st.Mode().Perm())
 }
 
-// validDiagramDir requires a relative, local path with no dot segments.
-func validDiagramDir(d string) error {
+// DailyDate is the placeholder daily_note must contain.
+const DailyDate = "{date}"
+
+func validDailyNote(d string) error {
+	if err := validDir(d); err != nil {
+		return err
+	}
+	if !strings.Contains(path.Base(d), DailyDate) {
+		return fmt.Errorf("the filename must contain %s, got %q", DailyDate, d)
+	}
+	return nil
+}
+
+// validDir requires a relative, local path with no dot segments.
+func validDir(d string) error {
 	if d == "" || filepath.IsAbs(d) || !filepath.IsLocal(d) {
 		return fmt.Errorf("must be a relative path inside notes_dir, got %q", d)
 	}
@@ -190,7 +209,7 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("read config %s: %w", p, err)
 	}
 	sum := sha256.Sum256(data)
-	c := Config{Fingerprint: hex.EncodeToString(sum[:8]), Server: true, DiagramDir: "diagrams", DiagramPNG: PNGCache, DateFormat: dates.ISO}
+	c := Config{Fingerprint: hex.EncodeToString(sum[:8]), Server: true, DailyNote: "daily/" + DailyDate + "_daily", DiagramDir: "diagrams", DiagramPNG: PNGCache, DateFormat: dates.ISO}
 	if err := yaml.UnmarshalWithOptions(data, &c, yaml.Strict()); err != nil {
 		return nil, fmt.Errorf("parse config %s: %w", p, err)
 	}
@@ -207,9 +226,20 @@ func Load() (*Config, error) {
 	if !filepath.IsAbs(c.NotesDir) {
 		return nil, fmt.Errorf("config %s: notes_dir: must be an absolute path or start with ~, got %q", p, c.NotesDir)
 	}
-	if err := validDiagramDir(c.DiagramDir); err != nil {
+	if err := validDir(c.DiagramDir); err != nil {
 		return nil, fmt.Errorf("config %s: diagram_dir: %w", p, err)
 	}
+	if c.NoteDir != "" {
+		if err := validDir(c.NoteDir); err != nil {
+			return nil, fmt.Errorf("config %s: note_dir: %w", p, err)
+		}
+		c.NoteDir = path.Clean(filepath.ToSlash(c.NoteDir))
+	}
+	c.DailyNote = strings.TrimSuffix(c.DailyNote, ".md")
+	if err := validDailyNote(c.DailyNote); err != nil {
+		return nil, fmt.Errorf("config %s: daily_note: %w", p, err)
+	}
+	c.DailyNote = path.Clean(c.DailyNote)
 	switch c.DiagramPNG {
 	case PNGCache, PNGSidecar, PNGOff:
 	default:

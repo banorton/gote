@@ -145,7 +145,7 @@ Menu commands print `id<TAB>title` lines without a terminal and are interactive 
 | `new` | | create a note, `--json` returns `{id,path,created}` without opening the editor; fails with `conflict` if it exists |
 | `quick` | `q` | quick note `.quick.md`; `--json` returns `{path}` without the editor; `quick save <name>` |
 | `quick-save` | `qs` | save the quick note as a note |
-| `daily` | `today` | daily note `daily/<yymmdd>_daily.md`; `--json` creates it if missing, returns `{id,path,created}`, no editor; `daily -N` (N >= 1) returns the existing note from N days ago, else `not_found` (never creates) |
+| `daily` | `today` | daily note `daily/<yymmdd>_daily.md` (or the `daily_note` config path); `--json` creates it if missing, returns `{id,path,created}`, no editor; `daily -N` (N >= 1) returns the existing note from N days ago, else `not_found` (never creates) |
 | `recent` `get` | `r` `g` | menus of recent / all notes (avoid) |
 | `crypt` | | `crypt init` sets up encryption. Asks for a passphrase: for humans only |
 | `encrypt` | | encrypt a note's body. Asks for a passphrase: for humans only |
