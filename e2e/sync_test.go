@@ -70,8 +70,13 @@ func TestSyncServerPushesAndStops(t *testing.T) {
 	e.write("b.md", "# b\n")
 	e.ok("ls")
 	waitUntil(t, "server push", func() bool { return strings.HasPrefix(remoteLog(), "gote: sync ") })
+	// The remote has the commit slightly before git updates the local tracking ref.
+	var out string
+	waitUntil(t, "push to be recorded", func() bool {
+		out = e.ok("sync", "status")
+		return strings.Contains(out, "ahead: 0")
+	})
 
-	out := e.ok("sync", "status")
 	for _, w := range []string{"sync: running", "branch: main", "upstream: origin/main", "ahead: 0", "dirty: 0"} {
 		if !strings.Contains(out, w) {
 			t.Fatalf("missing %q in %q", w, out)
