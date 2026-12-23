@@ -15,6 +15,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/banorton/gote/internal/config"
 	"github.com/banorton/gote/internal/ops"
 )
 
@@ -93,7 +94,7 @@ func init() {
 		if strings.TrimSpace(string(data)) == "" {
 			return CreateResp{}, ops.Errorf(ops.CodeInvalid, "quick note is empty")
 		}
-		id, err := newID(r.Name, "", ".md")
+		id, err := newID(r.Name, env.Cfg.NewNoteDir, ".md")
 		if err != nil {
 			return CreateResp{}, err
 		}
@@ -109,7 +110,7 @@ func init() {
 
 	ops.Handle("daily.open", func(ctx context.Context, env *ops.Env, r DailyReq) (CreateResp, error) {
 		day := env.Now().AddDate(0, 0, r.Offset)
-		id := "daily/" + day.Format("060102") + "_daily.md"
+		id := strings.ReplaceAll(env.Cfg.DailyNote, config.DailyDate, day.Format("060102")) + ".md"
 		p := abs(env, id)
 		if _, err := os.Stat(p); err == nil {
 			return CreateResp{ID: id, Path: p}, nil

@@ -35,7 +35,7 @@ func newHarness(t *testing.T) *harness {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	h.env = &ops.Env{Cfg: &config.Config{NotesDir: h.dir, Editor: "true"}, Store: st, Index: index.New(st, h.dir),
+	h.env = &ops.Env{Cfg: &config.Config{NotesDir: h.dir, Editor: "true", DailyNote: "daily/{date}_daily"}, Store: st, Index: index.New(st, h.dir),
 		Now: func() time.Time { return h.now }}
 	h.c = client.Local(h.env)
 	return h

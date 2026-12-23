@@ -288,3 +288,26 @@ func TestSyncNeedsGit(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+func TestNoteLocations(t *testing.T) {
+	setup(t, "notes_dir: NOTES\n")
+	c, err := Load()
+	if err != nil || c.NewNoteDir != "" || c.DailyNote != "daily/{date}_daily" {
+		t.Fatalf("%+v %v", c, err)
+	}
+	setup(t, "notes_dir: NOTES\nnew_note_dir: Notes/\ndaily_note: Notes/{date}.md\n")
+	if c, err = Load(); err != nil || c.NewNoteDir != "Notes" || c.DailyNote != "Notes/{date}" {
+		t.Fatalf("%+v %v", c, err)
+	}
+	for key, bad := range map[string][]string{
+		"new_note_dir": {"/abs", "../up", "a/.hidden"},
+		"daily_note":   {`""`, "/abs/{date}", "../{date}", "Notes/daily", "{date}/note", ".{date}"},
+	} {
+		for _, v := range bad {
+			setup(t, "notes_dir: NOTES\n"+key+": \""+strings.Trim(v, `"`)+"\"\n")
+			if _, err := Load(); err == nil || !strings.Contains(err.Error(), key) {
+				t.Errorf("%s: %s: %v", key, v, err)
+			}
+		}
+	}
+}

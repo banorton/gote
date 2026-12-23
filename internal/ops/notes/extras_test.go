@@ -324,3 +324,30 @@ func TestExportSkipsHiddenAndConfig(t *testing.T) {
 		}
 	}
 }
+
+func TestNewNoteAndDailyLocationsFollowConfig(t *testing.T) {
+	h := newHarness(t)
+	h.env.Cfg.NewNoteDir, h.env.Cfg.DailyNote = "Notes", "Notes/{date}"
+	for name, want := range map[string]string{"idea": "Notes/idea.md", "projects/x": "projects/x.md"} {
+		var r CreateResp
+		h.must("notes.create", CreateReq{Name: name}, &r)
+		if r.ID != want || !h.exists(want) {
+			t.Errorf("%s created as %s, want %s", name, r.ID, want)
+		}
+	}
+	var r CreateResp
+	h.must("notes.create", CreateReq{Name: "dated", Prefix: "date"}, &r)
+	if r.ID != "Notes/260305_dated.md" {
+		t.Error(r.ID)
+	}
+	h.write(".quick.md", "text\n")
+	h.must("quick.save", QuickSaveReq{Name: "saved"}, &r)
+	if r.ID != "Notes/saved.md" {
+		t.Error(r.ID)
+	}
+	h.write("Notes/260305.md", "written by another app\n")
+	h.must("daily.open", DailyReq{}, &r)
+	if r.ID != "Notes/260305.md" || r.Created || h.read(r.ID) != "written by another app\n" {
+		t.Errorf("existing daily note not used: %+v", r)
+	}
+}
