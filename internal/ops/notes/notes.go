@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/banorton/gote/internal/config"
+	"github.com/banorton/gote/internal/crypt"
 	"github.com/banorton/gote/internal/dates"
 	"github.com/banorton/gote/internal/ops"
 	"github.com/banorton/gote/internal/parse"
@@ -34,6 +35,7 @@ type CreateReq struct {
 	Name     string `json:"name"`
 	Template string `json:"template"`
 	Prefix   string `json:"prefix"`
+	Encrypt  bool   `json:"encrypt"`
 }
 
 type CreateResp struct {
@@ -70,6 +72,7 @@ type InfoResp struct {
 	Links     int      `json:"links"`
 	Backlinks int      `json:"backlinks"`
 	Pinned    bool     `json:"pinned"`
+	Encrypted bool     `json:"encrypted,omitempty"`
 	// ParseError is a frontmatter warning (bad YAML, non-ISO created).
 	ParseError string `json:"parse_error,omitempty"`
 }
@@ -218,7 +221,25 @@ func init() {
 		if err != nil {
 			return CreateResp{}, err
 		}
-		return createNote(env, id, tpl)
+		if !r.Encrypt {
+			return createNote(env, id, tpl)
+		}
+		rcpt, err := crypt.Recipient()
+		if err != nil {
+			return CreateResp{}, ops.Errorf(ops.CodeInvalid, "%v", err)
+		}
+		plain, err := withCreated(tpl, stamp(env))
+		if err != nil {
+			return CreateResp{}, err
+		}
+		sealed, err := crypt.Seal(plain, rcpt)
+		if err != nil {
+			return CreateResp{}, ops.Errorf(ops.CodeInternal, "%v", err)
+		}
+		if err := createExclusive(abs(env, id), sealed); err != nil {
+			return CreateResp{}, err
+		}
+		return CreateResp{ID: id, Path: abs(env, id), Created: true}, reindex(env, id)
 	})
 
 	ops.Handle("notes.visit", func(ctx context.Context, env *ops.Env, r IDReq) (ops.Empty, error) {
@@ -278,6 +299,13 @@ func init() {
 			return i, dbErr("info", err)
 		}
 		i.Pinned = pinned > 0
+		if i.Kind == "note" {
+			data, _, err := readFile(i.Path)
+			if err != nil {
+				return i, err
+			}
+			i.Encrypted = crypt.IsSealed(data)
+		}
 		return i, nil
 	})
 
