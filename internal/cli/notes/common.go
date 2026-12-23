@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	"github.com/banorton/gote/internal/cli"
+	clicrypt "github.com/banorton/gote/internal/cli/crypt"
+	"github.com/banorton/gote/internal/crypt"
 	"github.com/banorton/gote/internal/ops"
 	opsnotes "github.com/banorton/gote/internal/ops/notes"
 	"github.com/banorton/gote/internal/shellwords"
@@ -72,12 +74,12 @@ func editorCmd(c *cli.Ctx) string {
 	return "vi"
 }
 
-func runEditor(c *cli.Ctx, file string) error {
+func runEditor(c *cli.Ctx, file string, extra ...string) error {
 	words, err := shellwords.Split(editorCmd(c))
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command(words[0], append(words[1:], file)...)
+	cmd := exec.Command(words[0], append(append(words[1:], extra...), file)...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, c.Out, c.Err
 	if c.JSON {
 		cmd.Stdout = c.Err
@@ -88,10 +90,25 @@ func runEditor(c *cli.Ctx, file string) error {
 	return nil
 }
 
+func editFile(c *cli.Ctx, id, path string) error {
+	src, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	if !crypt.IsSealed(src) {
+		return runEditor(c, path)
+	}
+	words, err := shellwords.Split(editorCmd(c))
+	if err != nil {
+		return err
+	}
+	return clicrypt.Edit(c, id, path, words[0], func(file string, extra ...string) error { return runEditor(c, file, extra...) })
+}
+
 // editNote opens the note in the editor, then records the visit and
 // re-indexes whatever the editor changed.
 func editNote(c *cli.Ctx, id, path string) error {
-	if err := runEditor(c, path); err != nil {
+	if err := editFile(c, id, path); err != nil {
 		return err
 	}
 	if err := call(c, "index.reconcile", nil, nil); err != nil {

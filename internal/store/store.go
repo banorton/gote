@@ -15,7 +15,7 @@ import (
 
 // CacheVersion invalidates all cache tables when the schema or indexing
 // semantics change.
-const CacheVersion = 5
+const CacheVersion = 6
 
 type Store struct {
 	DB   *sql.DB
@@ -24,8 +24,10 @@ type Store struct {
 
 var cacheTables = []string{"attachments", "chunks", "notes_fts", "tasks", "headings", "links", "tags", "aliases", "notes"}
 
+// notes.rid pins the rowid notes_fts joins on: VACUUM may renumber a table that
+// has no INTEGER PRIMARY KEY.
 const cacheSchema = `
-CREATE TABLE notes(id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL, stem TEXT NOT NULL,
+CREATE TABLE notes(rid INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, title TEXT NOT NULL, stem TEXT NOT NULL,
   created INTEGER, mtime_ns INTEGER NOT NULL, size INTEGER NOT NULL, hash TEXT NOT NULL,
   fields TEXT NOT NULL, semantic INTEGER NOT NULL, parse_error TEXT);
 CREATE TABLE aliases(note_id TEXT REFERENCES notes(id) ON DELETE CASCADE, alias_lc TEXT, alias TEXT);

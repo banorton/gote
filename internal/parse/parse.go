@@ -18,6 +18,7 @@ import (
 	"github.com/yuin/goldmark/text"
 	"go.abhg.dev/goldmark/wikilink"
 
+	"github.com/banorton/gote/internal/crypt"
 	"github.com/banorton/gote/internal/dates"
 	"github.com/banorton/gote/internal/note"
 	"github.com/banorton/gote/internal/parse/frontmatter"
@@ -45,7 +46,6 @@ func Note(id string, src []byte) note.Note {
 	}
 
 	fm, body, has, fmLines := frontmatter.Split(src)
-	n.Body = string(body)
 	if has && len(bytes.TrimSpace(fm)) > 0 {
 		var fields map[string]any
 		if err := yaml.Unmarshal(fm, &fields); err != nil {
@@ -56,6 +56,12 @@ func Note(id string, src []byte) note.Note {
 		}
 	}
 
+	// Ciphertext is not content: leaving Body empty keeps it out of the index,
+	// search and embeddings.
+	if n.Sealed = crypt.SealedBody(body); n.Sealed {
+		return n
+	}
+	n.Body = string(body)
 	walkBody(&n, body, fmLines)
 	return n
 }

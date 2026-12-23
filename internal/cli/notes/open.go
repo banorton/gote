@@ -12,6 +12,7 @@ import (
 type openFlags struct {
 	template  string
 	d, dt, nt bool
+	encrypt   bool
 }
 
 func (o *openFlags) prefix() (string, error) {
@@ -33,6 +34,9 @@ func parseOpenFlags(c *cli.Ctx, name string, args []string) (openFlags, []string
 	fs.BoolVar(&o.d, "d", false, "prefix yymmdd_")
 	fs.BoolVar(&o.dt, "dt", false, "prefix yymmddhhmmss_")
 	fs.BoolVar(&o.nt, "nt", false, "no prefix (default)")
+	if name == "new" {
+		fs.BoolVar(&o.encrypt, "e", false, "encrypt the body")
+	}
 	pos, err := parseInterleaved(fs, args)
 	if err != nil {
 		return o, nil, err
@@ -72,7 +76,7 @@ func create(c *cli.Ctx, name string, o openFlags) (openResult, error) {
 		return openResult{}, err
 	}
 	var r opsnotes.CreateResp
-	if err := call(c, "notes.create", opsnotes.CreateReq{Name: name, Template: o.template, Prefix: prefix}, &r); err != nil {
+	if err := call(c, "notes.create", opsnotes.CreateReq{Name: name, Template: o.template, Prefix: prefix, Encrypt: o.encrypt}, &r); err != nil {
 		return openResult{}, err
 	}
 	return openResult(r), nil
@@ -104,7 +108,7 @@ func newCmd(c *cli.Ctx, args []string) error {
 	if err != nil {
 		return err
 	}
-	name, err := need(pos, "gote new [-t template] [-d|-dt|-nt] <name>")
+	name, err := need(pos, "gote new [-e] [-t template] [-d|-dt|-nt] <name>")
 	if err != nil {
 		return err
 	}
@@ -171,8 +175,8 @@ func dailyCmd(c *cli.Ctx, args []string) error {
 func init() {
 	cli.Register(cli.Command{Name: "open", Summary: "open a note, creating it if missing",
 		Usage: "gote open [-t template] [-d|-dt|-nt] <note>   (or: gote <note>)", Run: openCmd})
-	cli.Register(cli.Command{Name: "new", Summary: "create a note and open it",
-		Usage: "gote new [-t template] [-d|-dt|-nt] <name>", Run: newCmd})
+	cli.Register(cli.Command{Name: "new", Summary: "create a note and open it (-e: encrypted)",
+		Usage: "gote new [-e] [-t template] [-d|-dt|-nt] <name>", Run: newCmd})
 	cli.Register(cli.Command{Name: "quick", Aliases: []string{"q"}, Summary: "open the quick note",
 		Usage: "gote quick [save <name>]", Run: quickCmd})
 	cli.Register(cli.Command{Name: "quick-save", Aliases: []string{"qs"}, Summary: "save the quick note as a note",

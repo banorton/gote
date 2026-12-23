@@ -46,6 +46,7 @@ type Note struct {
 	Tags, Aliases         []string
 	Fields                map[string]any
 	Semantic              bool
+	Sealed                bool // the body is encrypted; Body is empty
 	Body                  string
 	Headings              []Heading
 	Links                 []Link

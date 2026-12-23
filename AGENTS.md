@@ -23,6 +23,7 @@ Follow `docs/releasing.md`. Update it when a release teaches you something.
 | `internal/tui`, `internal/clipboard`, `internal/tty`, `internal/shellwords` | terminal UI (finder, menu, pager), clipboard, terminal detection, editor command splitting |
 | `internal/fsutil`, `internal/httpjson` | atomic file writes, JSON HTTP responses |
 | `docs/` | `config.md`, `embedding.md`, `releasing.md`; `config.md` is test-checked against `internal/config` and the README |
+| `internal/crypt`, `internal/cli/crypt` | sealing note bodies with age; passphrase prompt, encrypted editing and crash recovery. Decryption happens only in the CLI process, never in an op |
 | `internal/excal` | Excalidraw parsing, checks, PNG renderer |
 | `internal/web`, `web/` | local web view and editor; `web/dist` is committed |
 | `e2e/` | real-binary tests; `web/e2e/` Playwright tests |

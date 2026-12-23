@@ -34,6 +34,6 @@ cross:
 # Full suite on Linux (inotify, xdg paths) with networking disabled.
 test-linux:
 	docker volume create gote-gomod >/dev/null
-	docker run --rm -v gote-gomod:/go/pkg/mod -v "$(CURDIR)":/src:ro -w /src golang:1.26.11 go mod download
-	docker run --rm --network none -e CGO_ENABLED=0 -e CI -v gote-gomod:/go/pkg/mod -v "$(CURDIR)":/ro:ro golang:1.26.11 \
+	docker run --rm -v gote-gomod:/go/pkg/mod -v "$(CURDIR)":/src:ro -w /src golang:1.26.12 go mod download
+	docker run --rm --network none -e CGO_ENABLED=0 -e CI -v gote-gomod:/go/pkg/mod -v "$(CURDIR)":/ro:ro golang:1.26.12 \
 		bash -c 'cp -r /ro /src && cd /src && go test -count=1 -timeout 600s ./...'
