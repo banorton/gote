@@ -18,7 +18,7 @@ date_format: iso
 | `notes_dir` | required | Directory holding the notes. Must be an absolute path or start with `~` (expanded); a relative path is an error. Must exist. |
 | `editor` | `$EDITOR`, then `vi` | Command used to open notes. Arguments and quoting are allowed (`code -w`, `"/opt/my editor/vim" -u NONE`). Content-search results open at the matching line (`+<line>`) only for `vi`, `vim`, `nvim` and `nano`; other editors open the file. |
 | `server` | `true` | `false` runs every command in-process, as if `--no-server` were always set. |
-| `note_dir` | absent (top of `notes_dir`) | Folder, inside `notes_dir`, for new notes named without a folder (`new`, `open`, `quick save`). `gote new projects/x` still means `projects/x.md`. Same rules as `diagram_dir`. |
+| `new_note_dir` | absent (top of `notes_dir`) | Folder, inside `notes_dir`, for new notes named without a folder (`new`, `open`, `quick save`). `gote new projects/x` still means `projects/x.md`. Same rules as `diagram_dir`. |
 | `daily_note` | `daily/{date}_daily` | Path of the daily note inside `notes_dir`; `{date}` becomes `yymmdd` and must be in the filename. To share daily notes with Obsidian's `YYMMDD` format in a `Notes` folder: `Notes/{date}`. |
 | `diagram_dir` | `diagrams` | Directory, inside `notes_dir`, where new drawings are created. Must be relative with no `..` or dot-prefixed segments. |
 | `diagram_png` | `cache` | Where drawing PNGs (`gote diagram render`) live: `cache` stores them under `$XDG_STATE_HOME/gote/renders/`, `sidecar` writes `<drawing>.png` next to each drawing (and drops the cache), `off` renders only when asked. Cache and sidecar PNGs are re-rendered by the server after each change; unused cache files are pruned. |

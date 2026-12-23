@@ -94,7 +94,7 @@ func init() {
 		if strings.TrimSpace(string(data)) == "" {
 			return CreateResp{}, ops.Errorf(ops.CodeInvalid, "quick note is empty")
 		}
-		id, err := newID(r.Name, env.Cfg.NoteDir, ".md")
+		id, err := newID(r.Name, env.Cfg.NewNoteDir, ".md")
 		if err != nil {
 			return CreateResp{}, err
 		}

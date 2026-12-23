@@ -292,16 +292,16 @@ func TestSyncNeedsGit(t *testing.T) {
 func TestNoteLocations(t *testing.T) {
 	setup(t, "notes_dir: NOTES\n")
 	c, err := Load()
-	if err != nil || c.NoteDir != "" || c.DailyNote != "daily/{date}_daily" {
+	if err != nil || c.NewNoteDir != "" || c.DailyNote != "daily/{date}_daily" {
 		t.Fatalf("%+v %v", c, err)
 	}
-	setup(t, "notes_dir: NOTES\nnote_dir: Notes/\ndaily_note: Notes/{date}.md\n")
-	if c, err = Load(); err != nil || c.NoteDir != "Notes" || c.DailyNote != "Notes/{date}" {
+	setup(t, "notes_dir: NOTES\nnew_note_dir: Notes/\ndaily_note: Notes/{date}.md\n")
+	if c, err = Load(); err != nil || c.NewNoteDir != "Notes" || c.DailyNote != "Notes/{date}" {
 		t.Fatalf("%+v %v", c, err)
 	}
 	for key, bad := range map[string][]string{
-		"note_dir":   {"/abs", "../up", "a/.hidden"},
-		"daily_note": {`""`, "/abs/{date}", "../{date}", "Notes/daily", "{date}/note", ".{date}"},
+		"new_note_dir": {"/abs", "../up", "a/.hidden"},
+		"daily_note":   {`""`, "/abs/{date}", "../{date}", "Notes/daily", "{date}/note", ".{date}"},
 	} {
 		for _, v := range bad {
 			setup(t, "notes_dir: NOTES\n"+key+": \""+strings.Trim(v, `"`)+"\"\n")

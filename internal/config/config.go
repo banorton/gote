@@ -23,9 +23,9 @@ type Config struct {
 	NotesDir string `yaml:"notes_dir"`
 	Editor   string `yaml:"editor"`
 	Server   bool   `yaml:"server"`
-	// NoteDir is where a new note named without a folder goes; empty is the top
+	// NewNoteDir is where a new note named without a folder goes; empty is the top
 	// of NotesDir.
-	NoteDir string `yaml:"note_dir"`
+	NewNoteDir string `yaml:"new_note_dir"`
 	// DailyNote is the daily note's path without .md; {date} becomes yymmdd.
 	DailyNote  string `yaml:"daily_note"`
 	DiagramDir string `yaml:"diagram_dir"`
@@ -229,11 +229,11 @@ func Load() (*Config, error) {
 	if err := validDir(c.DiagramDir); err != nil {
 		return nil, fmt.Errorf("config %s: diagram_dir: %w", p, err)
 	}
-	if c.NoteDir != "" {
-		if err := validDir(c.NoteDir); err != nil {
-			return nil, fmt.Errorf("config %s: note_dir: %w", p, err)
+	if c.NewNoteDir != "" {
+		if err := validDir(c.NewNoteDir); err != nil {
+			return nil, fmt.Errorf("config %s: new_note_dir: %w", p, err)
 		}
-		c.NoteDir = path.Clean(filepath.ToSlash(c.NoteDir))
+		c.NewNoteDir = path.Clean(filepath.ToSlash(c.NewNoteDir))
 	}
 	c.DailyNote = strings.TrimSuffix(c.DailyNote, ".md")
 	if err := validDailyNote(c.DailyNote); err != nil {

@@ -327,7 +327,7 @@ func TestExportSkipsHiddenAndConfig(t *testing.T) {
 
 func TestNewNoteAndDailyLocationsFollowConfig(t *testing.T) {
 	h := newHarness(t)
-	h.env.Cfg.NoteDir, h.env.Cfg.DailyNote = "Notes", "Notes/{date}"
+	h.env.Cfg.NewNoteDir, h.env.Cfg.DailyNote = "Notes", "Notes/{date}"
 	for name, want := range map[string]string{"idea": "Notes/idea.md", "projects/x": "projects/x.md"} {
 		var r CreateResp
 		h.must("notes.create", CreateReq{Name: name}, &r)
