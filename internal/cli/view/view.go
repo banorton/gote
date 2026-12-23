@@ -3,6 +3,7 @@ package view
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/url"
@@ -10,11 +11,14 @@ import (
 	"path"
 	"strings"
 
+	"filippo.io/age"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/glamour"
 	"golang.org/x/term"
 
 	"github.com/banorton/gote/internal/cli"
+	clicrypt "github.com/banorton/gote/internal/cli/crypt"
+	"github.com/banorton/gote/internal/crypt"
 	"github.com/banorton/gote/internal/excal"
 	"github.com/banorton/gote/internal/note"
 	"github.com/banorton/gote/internal/parse"
@@ -80,6 +84,16 @@ func run(c *cli.Ctx, args []string) error {
 	if err != nil {
 		return err
 	}
+	if !c.JSON && isTTY(c.Out) && r.Kind == note.KindNote {
+		// The browser page is rendered by the server, which cannot decrypt.
+		src, err := os.ReadFile(r.Path)
+		if err != nil {
+			return err
+		}
+		if crypt.IsSealed(src) {
+			return runTerminal(c, r.ID)
+		}
+	}
 	return Launch(c, r.ID, Route(r.ID, r.Kind))
 }
 
@@ -102,7 +116,8 @@ var runPager = func(c *cli.Ctx, m *pager.Model) error {
 func runTerminal(c *cli.Ctx, ref string) error {
 	tty := isTTY(c.Out)
 	width := termWidth(c.Out)
-	doc, err := loadDoc(c, ref, width, tty)
+	k := &key{}
+	doc, err := loadDoc(c, ref, width, tty, k)
 	if err != nil {
 		return err
 	}
@@ -114,10 +129,12 @@ func runTerminal(c *cli.Ctx, ref string) error {
 		return err
 	}
 	for {
-		m := pager.New(doc, func(target string) (pager.Doc, error) { return loadDoc(c, target, width, true) })
+		k.inPager = true
+		m := pager.New(doc, func(target string) (pager.Doc, error) { return loadDoc(c, target, width, true, k) })
 		if err := runPager(c, m); err != nil {
 			return err
 		}
+		k.inPager = false
 		req := m.EditRequest()
 		if req == "" {
 			return nil
@@ -125,15 +142,35 @@ func runTerminal(c *cli.Ctx, ref string) error {
 		if err := cli.Invoke(c, "open", []string{req}); err != nil {
 			return err
 		}
-		if doc, err = loadDoc(c, req, width, true); err != nil {
+		if doc, err = loadDoc(c, req, width, true, k); err != nil {
 			return err
 		}
 	}
 }
 
+// key is the private key, unlocked at most once per view.
+type key struct {
+	id      *age.HybridIdentity
+	inPager bool
+}
+
+func (k *key) open(c *cli.Ctx, src []byte) ([]byte, error) {
+	if k.id == nil {
+		if k.inPager {
+			return nil, errors.New("encrypted; open it with `gote view`") // the pager owns the terminal
+		}
+		id, err := clicrypt.Unlock(c)
+		if err != nil {
+			return nil, err
+		}
+		k.id = id
+	}
+	return crypt.Open(src, k.id)
+}
+
 // loadDoc renders a note (markdown via glamour) or a drawing (the text
 // summary) for the pager. styled selects ANSI styling; otherwise plain text.
-func loadDoc(c *cli.Ctx, ref string, width int, styled bool) (pager.Doc, error) {
+func loadDoc(c *cli.Ctx, ref string, width int, styled bool, k *key) (pager.Doc, error) {
 	r, err := Resolve(c, ref)
 	if err != nil {
 		return pager.Doc{}, err
@@ -156,7 +193,16 @@ func loadDoc(c *cli.Ctx, ref string, width int, styled bool) (pager.Doc, error) 
 	if err := c.Client.Call(context.Background(), "notes.read", map[string]string{"id": r.ID}, &rd); err != nil {
 		return pager.Doc{}, err
 	}
-	n := parse.Note(r.ID, []byte(rd.Text))
+	src := []byte(rd.Text)
+	if styled && crypt.IsSealed(src) {
+		if src, err = k.open(c, src); err != nil {
+			return pager.Doc{}, fmt.Errorf("%s: %w", r.ID, err)
+		}
+	}
+	n := parse.Note(r.ID, src)
+	if n.Sealed {
+		n.Body = "[encrypted]"
+	}
 	opts := []glamour.TermRendererOption{glamour.WithWordWrap(width)}
 	if styled {
 		opts = append(opts, glamour.WithAutoStyle())

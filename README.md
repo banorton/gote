@@ -57,7 +57,7 @@ A note's id is its path relative to the notes directory. Its title is the frontm
 | Command | Aliases | What it does |
 |---|---|---|
 | `open` | | open a note, creating it if missing (`gote <name>`); with `--json` or piped stdout it skips the editor and prints `{id,path,created}` or the path. Flags: `-t <template>`, `-d` (date prefix), `-dt` (datetime prefix), `-nt` (no prefix) |
-| `new` | | create a note and open it; fails if it exists. With `--json` or piped stdout it skips the editor |
+| `new` | | create a note and open it; fails if it exists. `-e` encrypts it from the start. With `--json` or piped stdout it skips the editor |
 | `quick` | `q` | open the quick note (`.quick.md`); `quick save <name>` turns it into a note |
 | `quick-save` | `qs` | save the quick note as a note |
 | `daily` | `today` | open today's daily note (`daily/<yymmdd>_daily.md`), creating it if missing: frontmatter only (`created`, `tags: [daily]`, `aliases`), empty body, or your `daily` template. `daily -N` (N >= 1) opens the existing note from N days ago; if there is none it prints `no daily note for YYYY-MM-DD` and exits 1 (past days are never created). With `--json` or piped stdout it skips the editor and prints `{id,path,created}` |
@@ -85,6 +85,9 @@ A note's id is its path relative to the notes directory. Its title is the frontm
 | `orphans` | | notes with no links in or out (`--all` includes archived) |
 | `broken` | | links to missing notes or files (links to attachments that exist are fine) |
 | `diagram` | | Excalidraw drawings: `diagram [name]` creates and opens the editor, `diagram open <ref>`, `diagram list [-n N] [--all] [--json]`, `diagram read <ref>`, `diagram check <ref>`, `diagram render <ref> [--json]`, `diagram describe <ref> [<text>...\|-\|--clear]`, `diagram search [-n N] [--all] [-l] [-t\|-s] [<words>...]` |
+| `crypt` | | `crypt init` creates the key pair for encrypted notes |
+| `encrypt` | | encrypt a note's body; see [Encrypted notes](#encrypted-notes) |
+| `decrypt` | | turn an encrypted note back into plain text |
 | `view` | `v` | open a rendered note in the browser; `view --terminal <note>` (`-T`) renders in the terminal |
 | `embed` | | compute embeddings for semantic search; `embed status` |
 | `sync` | | commit and push the notes repo to its upstream now; `sync status`. Needs `sync.enabled` |
@@ -181,6 +184,17 @@ Optional. Configure an embedding provider in the `semantic:` config block: the b
 ## Git sync
 
 Optional, off by default. If `notes_dir` is a git repository whose branch has an upstream (say a private GitHub repo), set `sync: {enabled: true}` in the config and the server commits your changes once they have been quiet for two minutes, then pushes them. It never pulls, merges or force-pushes. If a push fails (most often because the remote has commits you don't), sync stops and every `gote` command prints a warning until you fix it (`git pull`) and run `gote sync`. `gote sync status` shows the state. Details and caveats: [docs/config.md](docs/config.md#sync).
+
+## Encrypted notes
+
+`gote crypt init` creates a key pair once: `identity.age` (private key, protected by a passphrase) and `identity.pub`, both in `~/.config/gote/`. Back up both files and the passphrase. If the private key or the passphrase is lost, the notes cannot be read again.
+
+`gote new -e <name>` creates an encrypted note; `gote encrypt <note>` converts an existing one and `gote decrypt <note>` reverses it. `open`, `view` and `yank` ask for the passphrase, then work as usual; `view` uses the terminal instead of the browser. The body is a standard ASCII-armored [age](https://age-encryption.org) block with a post-quantum key, so the `age` tool (1.3 or later) can read it without gote.
+
+- **Only the body is encrypted.** The filename and all frontmatter (title, tags, aliases) stay readable, so those notes still list, tag, link and rename normally. Body text, headings, tasks and links inside it are not indexed, searched or embedded.
+- **Nothing is decrypted for `--json` or piped output.** They return the encrypted file. The server never gets the key.
+- **Old copies.** `encrypt` scrubs the previous text from gote's database, but not from git history, a pushed remote, the gote trash, Obsidian's file recovery, editor undo files or backups. Use `new -e` for anything that must never exist in plain text.
+- **Editing** happens on a private temporary file under the state directory, removed when the editor exits. gote turns off swap, undo, backup and shada files in vim and nvim; other editors get a warning. If gote is killed mid-edit, the next command encrypts what was saved as `<note>_recovered_<time>.md` and removes the plaintext. If the note changed on disk meanwhile, your version is kept as `<note>_conflict_<time>.md`.
 
 ## Drawings
 

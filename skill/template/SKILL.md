@@ -147,6 +147,9 @@ Menu commands print `id<TAB>title` lines without a terminal and are interactive 
 | `quick-save` | `qs` | save the quick note as a note |
 | `daily` | `today` | daily note `daily/<yymmdd>_daily.md`; `--json` creates it if missing, returns `{id,path,created}`, no editor; `daily -N` (N >= 1) returns the existing note from N days ago, else `not_found` (never creates) |
 | `recent` `get` | `r` `g` | menus of recent / all notes (avoid) |
+| `crypt` | | `crypt init` sets up encryption. Asks for a passphrase: for humans only |
+| `encrypt` | | encrypt a note's body. Asks for a passphrase: for humans only |
+| `decrypt` | | make an encrypted note plain text. Asks for a passphrase: for humans only |
 | `view` | `v` | rendered note in the browser (avoid); `-T` renders in the terminal |
 | `ro` `rd` `rp` `rv` `rr` `so` `sd` `sp` `sv` `sr` `to` `td` `tp` `tr` `tv` `po` `pd` `pr` `pu` `pv` `ry` `sy` `ty` `py` | | lister+action menu shortcuts (recent, search, tag, pinned; open, delete, pin, view, rename, unpin, yank). Interactive; avoid |
 
@@ -205,6 +208,7 @@ A new note stub is `created`, `tags: []`, `aliases: []` (`gote new` writes it). 
 - Never `rm` a note; use `gote delete` (recover with `gote recover <name>`).
 - Never pass `embed --yes` without asking the user: the first full embed and any model change spend API budget.
 - A write that races a concurrent change fails with `conflict` and writes nothing; re-read and retry.
+- A note whose body starts with `-----BEGIN AGE ENCRYPTED FILE-----` (`info --json` has `"encrypted": true`) is encrypted. You cannot read it. Never edit the block, add text around it, or ask for the passphrase; frontmatter is safe to edit. `gote new -e <name> --json` creates one.
 - Run `gote sync` only when the user asks: it commits and pushes their notes. A `notes sync stopped` warning on stderr is for the user to resolve; tell them, never pull, merge or force-push for them.
 - Ask before `trash empty` and `import --force`.
 - Never run `gote update` (without `--check`) without asking the user: it replaces the gote binary.

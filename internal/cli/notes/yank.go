@@ -5,7 +5,9 @@ import (
 	"fmt"
 
 	"github.com/banorton/gote/internal/cli"
+	clicrypt "github.com/banorton/gote/internal/cli/crypt"
 	"github.com/banorton/gote/internal/clipboard"
+	"github.com/banorton/gote/internal/crypt"
 	opsnotes "github.com/banorton/gote/internal/ops/notes"
 	"github.com/banorton/gote/internal/parse/frontmatter"
 )
@@ -37,6 +39,17 @@ func yankRef(c *cli.Ctx, r opsnotes.Ref, raw bool) error {
 		var rd opsnotes.ReadResp
 		if err := call(c, "notes.read", opsnotes.IDReq{ID: r.ID}, &rd); err != nil {
 			return err
+		}
+		if !raw && crypt.IsSealed([]byte(rd.Text)) {
+			key, err := clicrypt.Unlock(c)
+			if err != nil {
+				return err
+			}
+			plain, err := crypt.Open([]byte(rd.Text), key)
+			if err != nil {
+				return fmt.Errorf("%s: %w", r.ID, err)
+			}
+			rd.Text = string(plain)
 		}
 		text = yankText(rd.Text, raw)
 	}

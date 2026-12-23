@@ -301,7 +301,7 @@ func TestTerminalJSON(t *testing.T) {
 
 func TestBuildDocLinks(t *testing.T) {
 	e := setup(t, false)
-	d, err := loadDoc(e.ctx, "a", 80, false)
+	d, err := loadDoc(e.ctx, "a", 80, false, &key{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -316,7 +316,7 @@ func TestBuildDocLinks(t *testing.T) {
 	if strings.Join(got, "|") != want {
 		t.Fatalf("links %v want %s", got, want)
 	}
-	c, err := loadDoc(e.ctx, "sub/c.md", 80, false)
+	c, err := loadDoc(e.ctx, "sub/c.md", 80, false, &key{})
 	if err != nil || c.Title != "Sea" {
 		t.Fatalf("%+v %v", c, err)
 	}
