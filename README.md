@@ -194,6 +194,7 @@ Optional, off by default. If `notes_dir` is a git repository whose branch has an
 - **Only the body is encrypted.** The filename and all frontmatter (title, tags, aliases) stay readable, so those notes still list, tag, link and rename normally. Body text, headings, tasks and links inside it are not indexed, searched or embedded.
 - **Nothing is decrypted for `--json` or piped output.** They return the encrypted file. The server never gets the key.
 - **Old copies.** `encrypt` scrubs the previous text from gote's database, but not from git history, a pushed remote, the gote trash, Obsidian's file recovery, editor undo files or backups. Use `new -e` for anything that must never exist in plain text.
+- **Lockout.** After 5 wrong passphrases in a row, gote refuses to ask again for 5 minutes. This only covers gote itself: someone who copies `identity.age` can guess without it, so use a strong passphrase.
 - **Editing** happens on a private temporary file under the state directory, removed when the editor exits. gote turns off swap, undo, backup and shada files in vim and nvim; other editors get a warning. If gote is killed mid-edit, the next command encrypts what was saved as `<note>_recovered_<time>.md` and removes the plaintext. If the note changed on disk meanwhile, your version is kept as `<note>_conflict_<time>.md`.
 
 ## Drawings

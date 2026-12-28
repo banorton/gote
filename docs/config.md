@@ -84,6 +84,6 @@ Sync runs only while the server does: the server starts with the first `gote` co
 |---|---|
 | Config | `$XDG_CONFIG_HOME/gote/config.yaml` |
 | Templates | `$XDG_CONFIG_HOME/gote/templates/<name>.md` |
-| State (mode 0700, owned by you; gote refuses a symlink or foreign-owned directory) | `$XDG_STATE_HOME/gote/` (default `~/.local/state/gote/`): `gote.db` (0600), `gote.sock`, `server.log`, `server.lock`, `web.json` (0600: web port and token), `renders/` (drawing PNG cache) |
+| State (mode 0700, owned by you; gote refuses a symlink or foreign-owned directory) | `$XDG_STATE_HOME/gote/` (default `~/.local/state/gote/`): `gote.db` (0600), `gote.sock`, `server.log`, `server.lock`, `web.json` (0600: web port and token), `renders/` (drawing PNG cache), `passphrase.lock` (count of wrong passphrases) |
 | Trash | `<notes_dir>/.trash/` |
 | Quick note | `<notes_dir>/.quick.md` |
