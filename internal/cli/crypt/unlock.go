@@ -68,7 +68,8 @@ func CheckTerminal(c *cli.Ctx) error {
 	return nil
 }
 
-// Unlock asks for the passphrase, up to three times.
+// Unlock asks for the passphrase, up to three times, unless too many wrong ones
+// have locked it.
 func Unlock(c *cli.Ctx) (*age.HybridIdentity, error) {
 	if err := CheckTerminal(c); err != nil {
 		return nil, err
@@ -77,12 +78,15 @@ func Unlock(c *cli.Ctx) (*age.HybridIdentity, error) {
 		_, err := crypt.Unlock("")
 		return nil, err
 	}
+	if err := checkLockout(); err != nil {
+		return nil, err
+	}
 	for try := 1; ; try++ {
 		pass, err := ReadPassphrase("Passphrase: ")
 		if err != nil {
 			return nil, err
 		}
-		id, err := crypt.Unlock(pass)
+		id, err := attempt(pass)
 		if err == nil || !errors.Is(err, crypt.ErrPassphrase) || try == 3 {
 			return id, err
 		}
